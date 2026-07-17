@@ -9,6 +9,7 @@ import com.egologic.mcextremo.entity.boss.TrialBossState;
 import com.egologic.mcextremo.entity.boss.TrialGuardianSpiderEntity;
 import com.egologic.mcextremo.entity.boss.TrialGuardianSpiderState;
 import com.egologic.mcextremo.network.TrialCinematicNetworking;
+import com.egologic.mcextremo.trial.TrialMutator;
 import com.egologic.mcextremo.util.TextUtil;
 import com.egologic.mcextremo.visual.TrialVisualEvent;
 import net.minecraft.block.Blocks;
@@ -144,18 +145,29 @@ public class EventTrialManager {
         );
         event.bossBar.setPercent(1.0f);
         for (ServerPlayerEntity player : players) {
+            mod.getZombieHordeManager().removePlayer(player);
             event.pendingPlayers.add(player.getUuid());
             event.bossBar.addPlayer(player);
         }
         activeEvent = event;
 
         broadcast(server, "&5&lEVENT TRIAL &7- &eGenerando arena para " + players.size() + " jugador(es).");
+        TrialMutator mutator = TrialMutator.resolve(center, mod.getDataManager().getRealDay(), true);
+        if (mutator != TrialMutator.NONE) {
+            broadcast(server, "&dMutador del evento: &e" + mutator.displayName + " &7- " + mutator.description);
+        }
         return true;
     }
 
     public void stopEvent(MinecraftServer server, String reason) {
         if (activeEvent == null) return;
         finishFailure(server, reason);
+    }
+
+    public void endSession(MinecraftServer server) {
+        if (activeEvent == null) return;
+        cleanupEvent(server, activeEvent);
+        activeEvent = null;
     }
 
     public void tick(MinecraftServer server) {
@@ -485,6 +497,7 @@ public class EventTrialManager {
             mob.refreshPositionAndAngles(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, (float) Math.toDegrees(angle) - 90.0f, 0.0f);
             mob.addCommandTag(MOB_TAG);
             equipWaveMob(mob, event.wave, i);
+            TrialMutator.resolve(event.center, mod.getDataManager().getRealDay(), true).apply(mob);
             world.spawnEntity(mob);
             if (mob instanceof ZombieEntity zombie) {
                 mod.getZombieManager().applyScaling(zombie, Math.max(35, mod.getZombieManager().getDay(world)));
@@ -661,6 +674,7 @@ public class EventTrialManager {
             boss.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 20 * 60 * 10, 2, false, true));
             boss.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 20 * 60 * 10, 1, false, true));
         }
+        TrialMutator.resolve(event.center, mod.getDataManager().getRealDay(), true).apply(boss);
     }
 
     private void startVeilPhase(MinecraftServer server, ServerWorld world, EventTrial event, ZombieEntity boss) {
@@ -1458,6 +1472,13 @@ public class EventTrialManager {
             mod.getLivesManager().setVidas(uuid, Math.min(max, current + ModConfig.get().eventTrial.vidasAlGanar));
             restoreAndReturn(player);
             mod.getRewardManager().giveEventTrialRewards(player, event.initialPlayers);
+            if (mod.getSkillTreeManager() != null) {
+                mod.getSkillTreeManager().recordEventTrialVictory(player);
+            }
+            mod.getDailyMissionManager().onTrialComplete(player);
+            if (TrialMutator.resolve(event.center, mod.getDataManager().getRealDay(), true) != TrialMutator.NONE) {
+                mod.getRewardManager().giveFragments(player, ModConfig.get().trialMutators.fragmentosBonus);
+            }
             player.sendMessage(TextUtil.literal("&aEvent trial completado. &eRecompensa recibida."), false);
         }
         cleanupEvent(server, event);

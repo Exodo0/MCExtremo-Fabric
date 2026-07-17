@@ -30,6 +30,12 @@ public class PvPScheduler {
         this.running = false;
     }
 
+    public void resetSession() {
+        running = false;
+        pvpEnabled = false;
+        tickCounter = 0;
+    }
+
     public void tick(MinecraftServer server) {
         if (!running) return;
 

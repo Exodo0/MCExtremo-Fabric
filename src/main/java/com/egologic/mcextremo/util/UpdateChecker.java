@@ -32,17 +32,38 @@ public final class UpdateChecker {
     private static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(8))
         .build();
-    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "MCExtremo Update Checker");
-        thread.setDaemon(true);
-        return thread;
-    });
-
     private volatile UpdateInfo cached;
     private volatile long lastCheckMs;
     private volatile boolean checking;
+    private ExecutorService executor;
+    private CompletableFuture<UpdateInfo> inFlight;
+    private long sessionGeneration;
 
-    public CompletableFuture<UpdateInfo> checkAsync(boolean force) {
+    public synchronized void startSession() {
+        endSession();
+        sessionGeneration++;
+        executor = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "MCExtremo Update Checker");
+            thread.setDaemon(true);
+            return thread;
+        });
+        checking = false;
+    }
+
+    public synchronized void endSession() {
+        sessionGeneration++;
+        if (inFlight != null) {
+            inFlight.cancel(true);
+            inFlight = null;
+        }
+        if (executor != null) {
+            executor.shutdownNow();
+            executor = null;
+        }
+        checking = false;
+    }
+
+    public synchronized CompletableFuture<UpdateInfo> checkAsync(boolean force) {
         long now = System.currentTimeMillis();
         if (!force && cached != null && now - lastCheckMs < Duration.ofMinutes(30).toMillis()) {
             return CompletableFuture.completedFuture(cached);
@@ -50,27 +71,33 @@ public final class UpdateChecker {
         if (checking && !force) {
             return CompletableFuture.completedFuture(cached != null ? cached : UpdateInfo.unknown(currentVersion()));
         }
+        if (executor == null || executor.isShutdown()) {
+            return CompletableFuture.completedFuture(UpdateInfo.failed(currentVersion()));
+        }
 
         checking = true;
-        return CompletableFuture.supplyAsync(this::fetchLatest, EXECUTOR)
+        long generation = sessionGeneration;
+        CompletableFuture<UpdateInfo> future = CompletableFuture.supplyAsync(this::fetchLatest, executor)
             .whenComplete((info, error) -> {
-                checking = false;
-                lastCheckMs = System.currentTimeMillis();
-                if (error != null) {
-                    MCExtremo.LOGGER.warn("No se pudo revisar actualizaciones de MCExtremo: " + error.getMessage());
-                    cached = UpdateInfo.failed(currentVersion());
-                } else {
-                    cached = info;
+                synchronized (UpdateChecker.this) {
+                    if (generation != sessionGeneration) return;
+                    checking = false;
+                    inFlight = null;
+                    lastCheckMs = System.currentTimeMillis();
+                    if (error != null) {
+                        MCExtremo.LOGGER.warn("No se pudo revisar actualizaciones de MCExtremo: " + error.getMessage());
+                        cached = UpdateInfo.failed(currentVersion());
+                    } else {
+                        cached = info;
+                    }
                 }
             });
+        inFlight = future;
+        return future;
     }
 
     public UpdateInfo getCached() {
         return cached;
-    }
-
-    public static void shutdown() {
-        EXECUTOR.shutdownNow();
     }
 
     public void notifyIfUpdateAvailable(ServerPlayerEntity player) {

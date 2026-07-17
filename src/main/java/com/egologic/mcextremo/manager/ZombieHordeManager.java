@@ -76,9 +76,14 @@ public class ZombieHordeManager {
         return tier.exp + (day / 10);
     }
 
+    public boolean isHordeActive(UUID playerId) {
+        return activeHordes.containsKey(playerId);
+    }
+
     public void onZombieSeePlayer(ZombieEntity zombie, ServerPlayerEntity player) {
         if (!config().activado) return;
         if (mod.getReviveTrialManager().isInTrial(player.getUuid())) return;
+        if (mod.getEventTrialManager().isParticipant(player.getUuid())) return;
         if (activeHordes.containsKey(player.getUuid())) return;
 
         Integer cooldown = hordeCooldowns.get(player.getUuid());
@@ -149,6 +154,7 @@ public class ZombieHordeManager {
 
     public void forceStartHorde(ServerPlayerEntity player, double sizeMultiplier) {
         if (!config().activado || activeHordes.containsKey(player.getUuid())) return;
+        if (mod.getReviveTrialManager().isInTrial(player.getUuid()) || mod.getEventTrialManager().isParticipant(player.getUuid())) return;
         if (!(player.getWorld() instanceof ServerWorld world)) return;
         int availableSlots = Math.max(0, config().maxGlobal - countActiveHordeZombies());
         if (availableSlots <= 0) return;
@@ -247,7 +253,7 @@ public class ZombieHordeManager {
                 event.player.sendMessage(Text.literal("\u00A7e\u2731 \u00A77La horda fue reposicionada cerca."), true);
             }
 
-            int glowThreshold = SkillPassiveHandler.hasSkill(event.player, Skill.CAZADOR_T3) ? 2 : 1;
+            int glowThreshold = SkillPassiveHandler.hasSkill(event.player, Skill.HUNTER_PRECISION) ? 2 : 1;
             if (aliveZombies <= glowThreshold) {
                 for (ZombieEntity z : alive) {
                     z.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
@@ -283,15 +289,18 @@ public class ZombieHordeManager {
         if (timeout) {
             exp = Math.max(1, Math.round(exp * 0.65f));
         }
-        if (SkillPassiveHandler.hasSkill(event.player, Skill.CAZADOR_T1)) {
+        if (SkillPassiveHandler.hasSkill(event.player, Skill.HUNTER_ENTRY)) {
             exp = Math.round(exp * 1.10f);
         }
         event.player.addExperience(exp);
         String tierName = getHordeTierName(event.day);
         mod.getRewardManager().giveHordeRewards(event.player, tierName, event.day);
         mod.getDailyMissionManager().onHordeComplete(event.player, timeout);
-        if (SkillPassiveHandler.hasSkill(event.player, Skill.CAZADOR_T4)) {
+        if (SkillPassiveHandler.hasSkill(event.player, Skill.GUARDIAN_HEAL_ADV)) {
             event.player.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 8 * 20, 0, false, true));
+        }
+        if (mod.getSkillTreeManager() != null) {
+            mod.getSkillTreeManager().recordHordeVictory(event.player, event.day);
         }
         String status = timeout ? "SOBREVIVIDA" : "ELIMINADA";
         event.player.sendMessage(Text.literal("\u00A7a\u2714 \u00A7a\u00A7l\u00A1" + tierName + " " + status + "! \u00A77Recompensa recibida. \u00A7e+" + exp + " EXP"), true);
@@ -384,6 +393,17 @@ public class ZombieHordeManager {
             endHorde(event);
         }
         hordeCooldowns.remove(player.getUuid());
+    }
+
+    public void endSession() {
+        for (HordeEvent event : activeHordes.values()) {
+            event.bossBar.clearPlayers();
+            event.bossBar.setVisible(false);
+            event.zombieIds.clear();
+        }
+        activeHordes.clear();
+        hordeCooldowns.clear();
+        globalZombieCount = 0;
     }
 
     private static class HordeEvent {

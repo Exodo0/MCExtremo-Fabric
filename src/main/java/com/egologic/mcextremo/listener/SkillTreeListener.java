@@ -12,9 +12,12 @@ public class SkillTreeListener {
             if (!ModConfig.get().skillTree.activado) return;
 
             MCExtremo mod = MCExtremo.getInstance();
+            if (!mod.isServerSessionReady(server)) return;
             ServerPlayerEntity player = handler.getPlayer();
 
-            mod.getSkillTreeManager().applyAllEffects(player);
+            if (mod.getSkillTreeManager() != null) {
+                mod.getSkillTreeManager().onJoin(player);
+            }
         });
     }
 }

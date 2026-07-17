@@ -5,27 +5,39 @@ import com.egologic.mcextremo.client.render.TrialBossRenderer;
 import com.egologic.mcextremo.client.render.TrialGuardianSpiderRenderer;
 import com.egologic.mcextremo.entity.ModEntities;
 import com.egologic.mcextremo.network.VersionNetworking;
+import com.egologic.mcextremo.network.SkillTreeNetworking;
+import com.egologic.mcextremo.network.JournalNetworking;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.DisconnectedScreen;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.text.Text;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
 
 public class MCExtremoClient implements ClientModInitializer {
     private static final int VERSION_HANDSHAKE_RETRY_TICKS = 200;
 
-    private boolean blockedSingleplayer;
     private int versionHandshakeTicks;
     private boolean versionHandshakeSent;
+    private KeyBinding openSkillTreeKey;
+    private KeyBinding useActiveSkillKey;
+    private KeyBinding openJournalKey;
 
     @Override
     public void onInitializeClient() {
         SkillTreeClientNetworking.register();
+        JournalClientNetworking.register();
+        openSkillTreeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.mcextremo.open_skill_tree", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.mcextremo"));
+        useActiveSkillKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.mcextremo.use_active_skill", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.mcextremo"));
+        openJournalKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.mcextremo.open_journal", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.mcextremo"));
         TrialCinematicClientNetworking.register();
         TrialCinematicController.register();
         TrialVisualClientController.register();
@@ -38,15 +50,29 @@ public class MCExtremoClient implements ClientModInitializer {
             versionHandshakeTicks = VERSION_HANDSHAKE_RETRY_TICKS;
             versionHandshakeSent = false;
         });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            versionHandshakeTicks = 0;
+            versionHandshakeSent = false;
+            TrialCinematicController.stopAll();
+            TrialVisualClientController.stopAll();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             trySendVersionHandshake();
-            if (blockedSingleplayer || !client.isIntegratedServerRunning()) return;
-            blockedSingleplayer = true;
-            client.disconnect(new DisconnectedScreen(
-                new TitleScreen(),
-                Text.literal("MCExtremo requiere servidor dedicado"),
-                Text.literal("Este mod solo funciona en servidores dedicados con MCExtremo instalado en servidor y cliente.")
-            ));
+            while (openSkillTreeKey.wasPressed()) {
+                if (ClientPlayNetworking.canSend(SkillTreeNetworking.OPEN_REQUEST)) {
+                    ClientPlayNetworking.send(SkillTreeNetworking.OPEN_REQUEST, PacketByteBufs.empty());
+                }
+            }
+            while (useActiveSkillKey.wasPressed()) {
+                if (ClientPlayNetworking.canSend(SkillTreeNetworking.USE_ACTIVE)) {
+                    ClientPlayNetworking.send(SkillTreeNetworking.USE_ACTIVE, PacketByteBufs.empty());
+                }
+            }
+            while (openJournalKey.wasPressed()) {
+                if (ClientPlayNetworking.canSend(JournalNetworking.OPEN_REQUEST)) {
+                    ClientPlayNetworking.send(JournalNetworking.OPEN_REQUEST, PacketByteBufs.empty());
+                }
+            }
         });
         MCExtremo.LOGGER.info("MCExtremo client initialized");
     }

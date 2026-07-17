@@ -1,138 +1,176 @@
 package com.egologic.mcextremo.skilltree;
 
-import com.egologic.mcextremo.config.ModConfig;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public enum Skill {
-    BASE("base", "\u00A7e\u2605 \u00A7e\u00A7lBase", Items.NETHER_STAR, 0, null,
-        "\u00A77Desbloquea las ramas del \u00e1rbol", null, 0.0),
+    ROOT("root", SkillBranch.CORE, "\u00A7e\u2605 \u00A7lConvergencia", Items.NETHER_STAR, 0, 0,
+        null, null, null, "Punto de origen de todas las especializaciones", null, 0.0, false),
 
-    VIDA_T1("vida_1", "\u00A7c\u2764 Vida I", Items.GOLDEN_APPLE, 1, BASE,
-        "\u00A7a+2 Vida Maxima", EntityAttributes.GENERIC_MAX_HEALTH, 4.0),
-    VIDA_T2("vida_2", "\u00A7c\u2764 Vida II", Items.GOLDEN_APPLE, 2, VIDA_T1,
-        "\u00A7a+2 Vida Maxima", EntityAttributes.GENERIC_MAX_HEALTH, 4.0),
-    VIDA_T3("vida_3", "\u00A7c\u2764 Vida III", Items.ENCHANTED_GOLDEN_APPLE, 3, VIDA_T2,
-        "\u00A7a+2 Vida Maxima", EntityAttributes.GENERIC_MAX_HEALTH, 4.0),
-    VIDA_T4("vida_4", "\u00A7c\u2764 Vida IV", Items.ENCHANTED_GOLDEN_APPLE, 4, VIDA_T3,
-        "\u00A7a+4 Vida Maxima", EntityAttributes.GENERIC_MAX_HEALTH, 8.0),
-    VIDA_T5("vida_5", "\u00A7c\u2764 \u00A7lVida V", Items.TOTEM_OF_UNDYING, 5, VIDA_T4,
-        "\u00A7a+4 Vida Maxima", EntityAttributes.GENERIC_MAX_HEALTH, 8.0),
+    CORE_HEALTH("core_health", SkillBranch.CORE, "\u00A7cCorazon Firme", Items.GOLDEN_APPLE, 1, 1,
+        ROOT, null, null, "+2 vida maxima", EntityAttributes.GENERIC_MAX_HEALTH, 2.0, false),
+    CORE_DAMAGE("core_damage", SkillBranch.CORE, "\u00A74Golpe Entrenado", Items.IRON_SWORD, 1, 1,
+        ROOT, null, null, "+0.5 dano", EntityAttributes.GENERIC_ATTACK_DAMAGE, 0.5, false),
+    CORE_ARMOR("core_armor", SkillBranch.CORE, "\u00A7bPiel Curtida", Items.IRON_CHESTPLATE, 1, 1,
+        ROOT, null, null, "+1 armadura", EntityAttributes.GENERIC_ARMOR, 1.0, false),
+    CORE_SPEED("core_speed", SkillBranch.CORE, "\u00A7aPaso Seguro", Items.FEATHER, 1, 1,
+        ROOT, null, null, "+1.5% velocidad", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.0015, false),
+    CORE_ATTACK_SPEED("core_attack_speed", SkillBranch.CORE, "\u00A76Ritmo de Combate", Items.CLOCK, 1, 1,
+        ROOT, null, null, "+3% velocidad de ataque", EntityAttributes.GENERIC_ATTACK_SPEED, 0.12, false),
+    CORE_FORTITUDE("core_fortitude", SkillBranch.CORE, "\u00A7dVoluntad", Items.AMETHYST_SHARD, 1, 1,
+        ROOT, null, null, "+0.5 dureza de armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 0.5, false),
 
-    FUERZA_T1("fuerza_1", "\u00A79\u2694 Fuerza I", Items.IRON_SWORD, 1, BASE,
-        "\u00A7a+1.5 Dano", EntityAttributes.GENERIC_ATTACK_DAMAGE, 1.5),
-    FUERZA_T2("fuerza_2", "\u00A79\u2694 Fuerza II", Items.DIAMOND_SWORD, 2, FUERZA_T1,
-        "\u00A7a+1.5 Dano", EntityAttributes.GENERIC_ATTACK_DAMAGE, 1.5),
-    FUERZA_T3("fuerza_3", "\u00A79\u2694 Fuerza III", Items.NETHERITE_SWORD, 3, FUERZA_T2,
-        "\u00A7a+1.5 Dano", EntityAttributes.GENERIC_ATTACK_DAMAGE, 1.5),
-    FUERZA_T4("fuerza_4", "\u00A79\u2694 Fuerza IV", Items.NETHERITE_SWORD, 4, FUERZA_T3,
-        "\u00A7a+2.5 Dano", EntityAttributes.GENERIC_ATTACK_DAMAGE, 2.5),
-    FUERZA_T5("fuerza_5", "\u00A79\u2694 \u00A7lFuerza V", Items.NETHERITE_SWORD, 5, FUERZA_T4,
-        "\u00A7a+2.5 Dano", EntityAttributes.GENERIC_ATTACK_DAMAGE, 2.5),
+    VANGUARD_ENTRY("vanguard_entry", SkillBranch.VANGUARD, "\u00A7bLinea Frontal", Items.SHIELD, 1, 1,
+        CORE_HEALTH, null, null, "+2 vida y acceso a Vanguardia", EntityAttributes.GENERIC_MAX_HEALTH, 2.0, false),
+    VANGUARD_SHIELD("vanguard_shield", SkillBranch.VANGUARD, "\u00A7bMuro de Hierro", Items.IRON_CHESTPLATE, 2, 2,
+        VANGUARD_ENTRY, null, null, "+2 armadura", EntityAttributes.GENERIC_ARMOR, 2.0, false),
+    VANGUARD_TAUNT("vanguard_taunt", SkillBranch.VANGUARD, "\u00A7bPresencia", Items.GOAT_HORN, 2, 2,
+        VANGUARD_ENTRY, null, VANGUARD_SHIELD, "Los hostiles a 8 bloques priorizan atacarte", null, 0.0, false),
+    VANGUARD_SHIELD_ADV("vanguard_shield_adv", SkillBranch.VANGUARD, "\u00A73Placas Reforzadas", Items.DIAMOND_CHESTPLATE, 3, 2,
+        VANGUARD_SHIELD, null, null, "+1.5 dureza de armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 1.5, false),
+    VANGUARD_TAUNT_ADV("vanguard_taunt_adv", SkillBranch.VANGUARD, "\u00A73Desafio", Items.TARGET, 3, 2,
+        VANGUARD_TAUNT, null, null, "Baluarte obtiene Resistencia II", null, 0.0, false),
+    VANGUARD_ACTIVE("vanguard_active", SkillBranch.VANGUARD, "\u00A7b\u00A7lBaluarte", Items.OBSIDIAN, 4, 3,
+        VANGUARD_SHIELD_ADV, VANGUARD_TAUNT_ADV, null, "Activa: resistencia y provocacion durante 8s", null, 0.0, true),
+    VANGUARD_CAPSTONE("vanguard_capstone", SkillBranch.VANGUARD, "\u00A73\u00A7lUltimo Muro", Items.TOTEM_OF_UNDYING, 5, 4,
+        VANGUARD_ACTIVE, null, null, "Obtienes absorcion bajo 20% de vida con cooldown prolongado", null, 0.0, false),
 
-    RESISTENCIA_T1("resistencia_1", "\u00A7b\u26E8 Resistencia I", Items.SHIELD, 1, BASE,
-        "\u00A7a+2 Armadura", EntityAttributes.GENERIC_ARMOR, 2.0),
-    RESISTENCIA_T2("resistencia_2", "\u00A7b\u26E8 Resistencia II", Items.IRON_CHESTPLATE, 2, RESISTENCIA_T1,
-        "\u00A7a+2 Armadura", EntityAttributes.GENERIC_ARMOR, 2.0),
-    RESISTENCIA_T3("resistencia_3", "\u00A7b\u26E8 Resistencia III", Items.DIAMOND_CHESTPLATE, 3, RESISTENCIA_T2,
-        "\u00A7a+2 Armadura", EntityAttributes.GENERIC_ARMOR, 2.0),
-    RESISTENCIA_T4("resistencia_4", "\u00A7b\u26E8 Resistencia IV", Items.NETHERITE_CHESTPLATE, 4, RESISTENCIA_T3,
-        "\u00A7a+3 Armadura", EntityAttributes.GENERIC_ARMOR, 3.0),
-    RESISTENCIA_T5("resistencia_5", "\u00A7b\u26E8 \u00A7lResistencia V", Items.NETHERITE_CHESTPLATE, 5, RESISTENCIA_T4,
-        "\u00A7a+3 Armadura", EntityAttributes.GENERIC_ARMOR, 3.0),
+    FURY_ENTRY("fury_entry", SkillBranch.FURY, "\u00A7cInstinto Brutal", Items.IRON_AXE, 1, 1,
+        CORE_DAMAGE, null, null, "+1 dano y acceso a Furia", EntityAttributes.GENERIC_ATTACK_DAMAGE, 1.0, false),
+    FURY_SPEED("fury_speed", SkillBranch.FURY, "\u00A7cCadencia", Items.GOLDEN_SWORD, 2, 2,
+        FURY_ENTRY, null, null, "+6% velocidad de ataque", EntityAttributes.GENERIC_ATTACK_SPEED, 0.24, false),
+    FURY_SUSTAIN("fury_sustain", SkillBranch.FURY, "\u00A7cSed de Batalla", Items.GLISTERING_MELON_SLICE, 2, 2,
+        FURY_ENTRY, null, FURY_SPEED, "Las bajas hostiles recuperan vida con cooldown", null, 0.0, false),
+    FURY_SPEED_ADV("fury_speed_adv", SkillBranch.FURY, "\u00A74Cadena de Golpes", Items.NETHERITE_SWORD, 3, 2,
+        FURY_SPEED, null, null, "Las bajas reducen el cooldown de Frenesi", null, 0.0, false),
+    FURY_SUSTAIN_ADV("fury_sustain_adv", SkillBranch.FURY, "\u00A74Sin Miedo", Items.FERMENTED_SPIDER_EYE, 3, 2,
+        FURY_SUSTAIN, null, null, "+15% dano cuando estas bajo 40% de vida", null, 0.0, false),
+    FURY_ACTIVE("fury_active", SkillBranch.FURY, "\u00A7c\u00A7lFrenesi", Items.BLAZE_POWDER, 4, 3,
+        FURY_SPEED_ADV, FURY_SUSTAIN_ADV, null, "Activa: fuerza y velocidad por 10s a cambio de hambre", null, 0.0, true),
+    FURY_CAPSTONE("fury_capstone", SkillBranch.FURY, "\u00A74\u00A7lImparable", Items.NETHERITE_AXE, 5, 4,
+        FURY_ACTIVE, null, null, "Las bajas durante Frenesi extienden su duracion", null, 0.0, false),
 
-    AGILIDAD_T1("agilidad_1", "\u00A7a\u27A4 Agilidad I", Items.RABBIT_FOOT, 1, BASE,
-        "\u00A7a+3% Velocidad", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.003),
-    AGILIDAD_T2("agilidad_2", "\u00A7a\u27A4 Agilidad II", Items.FEATHER, 2, AGILIDAD_T1,
-        "\u00A7a+3% Velocidad", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.003),
-    AGILIDAD_T3("agilidad_3", "\u00A7a\u27A4 Agilidad III", Items.SUGAR, 3, AGILIDAD_T2,
-        "\u00A7a+3% Velocidad", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.003),
-    AGILIDAD_T4("agilidad_4", "\u00A7a\u27A4 Agilidad IV", Items.ENDER_PEARL, 4, AGILIDAD_T3,
-        "\u00A7a+3.5% Velocidad", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.0035),
-    AGILIDAD_T5("agilidad_5", "\u00A7a\u27A4 \u00A7lAgilidad V", Items.ELYTRA, 5, AGILIDAD_T4,
-        "\u00A7a+3.5% Velocidad", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.0035),
+    HUNTER_ENTRY("hunter_entry", SkillBranch.HUNTER, "\u00A7aOjo del Cazador", Items.BOW, 1, 1,
+        CORE_ATTACK_SPEED, null, null, "+10% EXP al completar hordas", null, 0.0, false),
+    HUNTER_AMMO("hunter_ammo", SkillBranch.HUNTER, "\u00A7aCarcaj Eficiente", Items.ARROW, 2, 2,
+        HUNTER_ENTRY, null, null, "15% de recuperar una flecha al derrotar hostiles", null, 0.0, false),
+    HUNTER_PRECISION("hunter_precision", SkillBranch.HUNTER, "\u00A7aPunto Debil", Items.SPYGLASS, 2, 2,
+        HUNTER_ENTRY, null, HUNTER_AMMO, "Revela los dos ultimos enemigos de una horda", null, 0.0, false),
+    HUNTER_AMMO_ADV("hunter_ammo_adv", SkillBranch.HUNTER, "\u00A72Provision de Guerra", Items.SPECTRAL_ARROW, 3, 2,
+        HUNTER_AMMO, null, null, "Las hordas entregan municion adicional", null, 0.0, false),
+    HUNTER_PRECISION_ADV("hunter_precision_adv", SkillBranch.HUNTER, "\u00A72Verdugo", Items.CROSSBOW, 3, 2,
+        HUNTER_PRECISION, null, null, "Obtienes Fuerza breve al comenzar un boss", null, 0.0, false),
+    HUNTER_ACTIVE("hunter_active", SkillBranch.HUNTER, "\u00A7a\u00A7lMarcar Presa", Items.COMPASS, 4, 3,
+        HUNTER_AMMO_ADV, HUNTER_PRECISION_ADV, null, "Activa: marca un objetivo y aumenta 20% el dano grupal", null, 0.0, true),
+    HUNTER_CAPSTONE("hunter_capstone", SkillBranch.HUNTER, "\u00A72\u00A7lCaza Mayor", Items.DRAGON_BREATH, 5, 4,
+        HUNTER_ACTIVE, null, null, "Derrotar una presa marcada reduce el cooldown a la mitad", null, 0.0, false),
 
-    TENACIDAD_T1("tenacidad_1", "\u00A7d\u25C6 Tenacidad I", Items.IRON_INGOT, 1, BASE,
-        "\u00A7a+0.5 Dureza de Armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 0.5),
-    TENACIDAD_T2("tenacidad_2", "\u00A7d\u25C6 Tenacidad II", Items.DIAMOND, 2, TENACIDAD_T1,
-        "\u00A7a+0.5 Dureza de Armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 0.5),
-    TENACIDAD_T3("tenacidad_3", "\u00A7d\u25C6 Tenacidad III", Items.NETHERITE_SCRAP, 3, TENACIDAD_T2,
-        "\u00A7a+0.75 Dureza de Armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 0.75),
-    TENACIDAD_T4("tenacidad_4", "\u00A7d\u25C6 Tenacidad IV", Items.NETHERITE_INGOT, 4, TENACIDAD_T3,
-        "\u00A7a+0.75 Dureza de Armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 0.75),
-    TENACIDAD_T5("tenacidad_5", "\u00A7d\u25C6 \u00A7lTenacidad V", Items.ANCIENT_DEBRIS, 5, TENACIDAD_T4,
-        "\u00A7a+1 Dureza de Armadura", EntityAttributes.GENERIC_ARMOR_TOUGHNESS, 1.0),
+    EXPLORER_ENTRY("explorer_entry", SkillBranch.EXPLORER, "\u00A7ePies Ligeros", Items.RABBIT_FOOT, 1, 1,
+        CORE_SPEED, null, null, "+2% velocidad y acceso a Explorador", EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.002, false),
+    EXPLORER_DASH("explorer_dash", SkillBranch.EXPLORER, "\u00A7eImpulso", Items.FIREWORK_ROCKET, 2, 2,
+        EXPLORER_ENTRY, null, null, "Paso Espectral recarga mas rapido", null, 0.0, false),
+    EXPLORER_FALL("explorer_fall", SkillBranch.EXPLORER, "\u00A7eAterrizaje", Items.FEATHER, 2, 2,
+        EXPLORER_ENTRY, null, EXPLORER_DASH, "Anula una caida peligrosa cada 45 segundos", null, 0.0, false),
+    EXPLORER_DASH_ADV("explorer_dash_adv", SkillBranch.EXPLORER, "\u00A76Inercia", Items.SUGAR, 3, 2,
+        EXPLORER_DASH, null, null, "Ganas velocidad breve despues del impulso", null, 0.0, false),
+    EXPLORER_FALL_ADV("explorer_fall_adv", SkillBranch.EXPLORER, "\u00A76Paso del Vacio", Items.ENDER_PEARL, 3, 2,
+        EXPLORER_FALL, null, null, "Paso Espectral limpia lentitud y levitacion", null, 0.0, false),
+    EXPLORER_ACTIVE("explorer_active", SkillBranch.EXPLORER, "\u00A7e\u00A7lPaso Espectral", Items.ELYTRA, 4, 3,
+        EXPLORER_DASH_ADV, EXPLORER_FALL_ADV, null, "Activa: impulso dirigido y proteccion de caida", null, 0.0, true),
+    EXPLORER_CAPSTONE("explorer_capstone", SkillBranch.EXPLORER, "\u00A76\u00A7lSin Ataduras", Items.PHANTOM_MEMBRANE, 5, 4,
+        EXPLORER_ACTIVE, null, null, "Paso Espectral obtiene una segunda carga", null, 0.0, false),
 
-    CAZADOR_T1("cazador_1", "\u00A76\u2691 Cazador I", Items.EXPERIENCE_BOTTLE, 1, BASE,
-        "\u00A7a+10% EXP al completar hordas", null, 0.0),
-    CAZADOR_T2("cazador_2", "\u00A76\u2691 Cazador II", Items.AMETHYST_SHARD, 2, CAZADOR_T1,
-        "\u00A7a+1 fragmento en hordas grandes o superiores", null, 0.0),
-    CAZADOR_T3("cazador_3", "\u00A76\u2691 Cazador III", Items.SPYGLASS, 3, CAZADOR_T2,
-        "\u00A7aMarca los ultimos 2 enemigos de una horda", null, 0.0),
-    CAZADOR_T4("cazador_4", "\u00A76\u2691 Cazador IV", Items.GOLDEN_CARROT, 4, CAZADOR_T3,
-        "\u00A7aRegeneracion I por 8s al completar una horda", null, 0.0),
-    CAZADOR_T5("cazador_5", "\u00A76\u2691 \u00A7lCazador V", Items.NETHERITE_AXE, 5, CAZADOR_T4,
-        "\u00A7aFuerza I por 20s al despertar el jefe del trial", null, 0.0),
+    ARTIFICER_ENTRY("artificer_entry", SkillBranch.ARTIFICER, "\u00A7dManos Expertas", Items.ANVIL, 1, 1,
+        CORE_FORTITUDE, null, null, "Las mejoras cuestan un fragmento menos", null, 0.0, false),
+    ARTIFICER_SHARDS("artificer_shards", SkillBranch.ARTIFICER, "\u00A7dRecuperador", Items.AMETHYST_SHARD, 2, 2,
+        ARTIFICER_ENTRY, null, null, "+15% fragmentos de hordas y eventos", null, 0.0, false),
+    ARTIFICER_DURABILITY("artificer_durability", SkillBranch.ARTIFICER, "\u00A7dMantenimiento", Items.GRINDSTONE, 2, 2,
+        ARTIFICER_ENTRY, null, ARTIFICER_SHARDS, "Las mejoras pueden agregar Irrompibilidad adicional", null, 0.0, false),
+    ARTIFICER_SHARDS_ADV("artificer_shards_adv", SkillBranch.ARTIFICER, "\u00A75Despiece", Items.SMITHING_TABLE, 3, 2,
+        ARTIFICER_SHARDS, null, null, "Los elites pueden soltar un fragmento adicional", null, 0.0, false),
+    ARTIFICER_DURABILITY_ADV("artificer_durability_adv", SkillBranch.ARTIFICER, "\u00A75Ingeniero de Campo", Items.PISTON, 3, 2,
+        ARTIFICER_DURABILITY, null, null, "Aumenta la probabilidad de Irrompibilidad adicional", null, 0.0, false),
+    ARTIFICER_ACTIVE("artificer_active", SkillBranch.ARTIFICER, "\u00A7d\u00A7lSobrecarga", Items.REDSTONE, 4, 3,
+        ARTIFICER_SHARDS_ADV, ARTIFICER_DURABILITY_ADV, null, "Activa: prisa y velocidad de ataque durante 12s", null, 0.0, true),
+    ARTIFICER_CAPSTONE("artificer_capstone", SkillBranch.ARTIFICER, "\u00A75\u00A7lObra Maestra", Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 5, 4,
+        ARTIFICER_ACTIVE, null, null, "La primera mejora diaria cuesta la mitad", null, 0.0, false),
 
-    SUPERVIVENCIA_T1("supervivencia_1", "\u00A72\u2726 Supervivencia I", Items.COOKED_BEEF, 1, BASE,
-        "\u00A7aRecupera 1 hambre al matar hostiles (10s CD)", null, 0.0),
-    SUPERVIVENCIA_T2("supervivencia_2", "\u00A72\u2726 Supervivencia II", Items.IRON_CHESTPLATE, 2, SUPERVIVENCIA_T1,
-        "\u00A7aResistencia I por 5s tras un golpe fuerte (35s CD)", null, 0.0),
-    SUPERVIVENCIA_T3("supervivencia_3", "\u00A72\u2726 Supervivencia III", Items.FEATHER, 3, SUPERVIVENCIA_T2,
-        "\u00A7aCaida Lenta por 6s si caes con poca vida (60s CD)", null, 0.0),
-    SUPERVIVENCIA_T4("supervivencia_4", "\u00A72\u2726 Supervivencia IV", Items.GOLDEN_APPLE, 4, SUPERVIVENCIA_T3,
-        "\u00A7aAbsorcion I por 10s bajo 30% HP (90s CD)", null, 0.0),
-    SUPERVIVENCIA_T5("supervivencia_5", "\u00A72\u2726 \u00A7lSupervivencia V", Items.TOTEM_OF_UNDYING, 5, SUPERVIVENCIA_T4,
-        "\u00A7aBuff defensivo al ganar el trial", null, 0.0);
+    GUARDIAN_ENTRY("guardian_entry", SkillBranch.GUARDIAN, "\u00A79Lazo Vital", Items.GHAST_TEAR, 1, 1,
+        CORE_ARMOR, null, null, "+2 vida y acceso a Guardian", EntityAttributes.GENERIC_MAX_HEALTH, 2.0, false),
+    GUARDIAN_HEAL("guardian_heal", SkillBranch.GUARDIAN, "\u00A79Sanador", Items.GLISTERING_MELON_SLICE, 2, 2,
+        GUARDIAN_ENTRY, null, null, "Las bajas restauran hambre a aliados cercanos", null, 0.0, false),
+    GUARDIAN_WARD("guardian_ward", SkillBranch.GUARDIAN, "\u00A79Custodio", Items.SHIELD, 2, 2,
+        GUARDIAN_ENTRY, null, GUARDIAN_HEAL, "Compartes resistencia al recibir un golpe fuerte", null, 0.0, false),
+    GUARDIAN_HEAL_ADV("guardian_heal_adv", SkillBranch.GUARDIAN, "\u00A71Pulso Vital", Items.GOLDEN_APPLE, 3, 2,
+        GUARDIAN_HEAL, null, null, "Reagrupar cura una cantidad adicional", null, 0.0, false),
+    GUARDIAN_WARD_ADV("guardian_ward_adv", SkillBranch.GUARDIAN, "\u00A71Vinculo Protector", Items.TURTLE_HELMET, 3, 2,
+        GUARDIAN_WARD, null, null, "Reagrupar tambien concede resistencia", null, 0.0, false),
+    GUARDIAN_ACTIVE("guardian_active", SkillBranch.GUARDIAN, "\u00A79\u00A7lReagrupar", Items.HEART_OF_THE_SEA, 4, 3,
+        GUARDIAN_HEAL_ADV, GUARDIAN_WARD_ADV, null, "Activa: regeneracion y absorcion para aliados en 10 bloques", null, 0.0, true),
+    GUARDIAN_CAPSTONE("guardian_capstone", SkillBranch.GUARDIAN, "\u00A71\u00A7lPacto Vital", Items.TOTEM_OF_UNDYING, 5, 4,
+        GUARDIAN_ACTIVE, null, null, "Una vez por evento evitas la muerte de un aliado cercano", null, 0.0, false);
 
     private final String id;
+    private final SkillBranch branch;
     private final String displayName;
     private final Item icon;
     private final int tier;
+    private final int cost;
     private final Skill prerequisite;
+    private final Skill alternatePrerequisite;
+    private final Skill exclusiveWith;
     private final String description;
     private final EntityAttribute attribute;
     private final double attributeValue;
+    private final boolean active;
 
-    Skill(String id, String displayName, Item icon, int tier, Skill prerequisite,
-          String description, EntityAttribute attribute, double attributeValue) {
+    Skill(String id, SkillBranch branch, String displayName, Item icon, int tier, int cost,
+          Skill prerequisite, Skill alternatePrerequisite, Skill exclusiveWith, String description,
+          EntityAttribute attribute, double attributeValue, boolean active) {
         this.id = id;
+        this.branch = branch;
         this.displayName = displayName;
         this.icon = icon;
         this.tier = tier;
+        this.cost = cost;
         this.prerequisite = prerequisite;
+        this.alternatePrerequisite = alternatePrerequisite;
+        this.exclusiveWith = exclusiveWith;
         this.description = description;
         this.attribute = attribute;
         this.attributeValue = attributeValue;
+        this.active = active;
     }
 
     public String getId() { return id; }
+    public SkillBranch getBranch() { return branch; }
     public String getDisplayName() { return displayName; }
     public Item getIcon() { return icon; }
     public int getTier() { return tier; }
+    public int getCost() { return cost; }
     public Skill getPrerequisite() { return prerequisite; }
+    public Skill getAlternatePrerequisite() { return alternatePrerequisite; }
+    public Skill getExclusiveWith() { return exclusiveWith; }
     public String getDescription() { return description; }
     public EntityAttribute getAttribute() { return attribute; }
     public double getAttributeValue() { return attributeValue; }
+    public boolean isActive() { return active; }
+    public boolean isRoot() { return this == ROOT; }
 
-    public boolean isRoot() { return this == BASE; }
-
-    public int getCost() {
-        ModConfig.SkillTree config = ModConfig.get().skillTree;
-        switch (tier) {
-            case 0: return 0;
-            case 1: return config.costoTier1;
-            case 2: return config.costoTier2;
-            case 3: return config.costoTier3;
-            case 4: return config.costoTier4;
-            case 5: return config.costoTier5;
-            default: return 999;
-        }
+    public List<Skill> getPrerequisites() {
+        List<Skill> result = new ArrayList<>(2);
+        if (prerequisite != null) result.add(prerequisite);
+        if (alternatePrerequisite != null) result.add(alternatePrerequisite);
+        return result;
     }
 
     public static Skill fromId(String id) {
+        if (id == null) return null;
         for (Skill skill : values()) {
             if (skill.id.equals(id)) return skill;
         }

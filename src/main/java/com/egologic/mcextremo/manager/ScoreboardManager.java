@@ -158,12 +158,6 @@ public class ScoreboardManager {
             count++;
         }
 
-        if (mod.getControlPointManager() != null) {
-            lines.add(translateColors("\u00A77\u25B8 \u00A76\u2691 \u00A7fPuntos: " + mod.getControlPointManager().scoreboardLine(player)));
-            scores.add(2);
-            count++;
-        }
-
         lines.add(translateColors("\u00A77\u25B8 \u00A74\u2620 \u00A7fModo: " + estadoHardcore));
         scores.add(1);
         count++;
@@ -220,10 +214,11 @@ public class ScoreboardManager {
         playerDisplayTicks.remove(player.getUuid());
     }
 
-    public void removeAll() {
+    public void resetSession() {
         playerObjectives.clear();
         playerLines.clear();
         playerDisplayTicks.clear();
+        tickCounter = 0;
     }
 
     private String translateColors(String input) {

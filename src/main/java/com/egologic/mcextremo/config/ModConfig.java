@@ -23,10 +23,10 @@ public class ModConfig implements ConfigData {
     public Mejoras mejoras = new Mejoras();
     public ReviveTrial reviveTrial = new ReviveTrial();
     public EventTrial eventTrial = new EventTrial();
+    public TrialMutators trialMutators = new TrialMutators();
     public Visuals visuals = new Visuals();
     public MisionesDiarias misionesDiarias = new MisionesDiarias();
     public EventosMundo eventosMundo = new EventosMundo();
-    public PuntosControl puntosControl = new PuntosControl();
 
     public static class Vidas {
         public int defaultLives = 3;
@@ -164,11 +164,10 @@ public class ModConfig implements ConfigData {
 
     public static class SkillTree {
         public boolean activado = true;
-        public int costoTier1 = 3;
-        public int costoTier2 = 7;
-        public int costoTier3 = 14;
-        public int costoTier4 = 22;
-        public int costoTier5 = 35;
+        public int maxPoints = 28;
+        public int respecExperienceLevels = 15;
+        public int respecCooldownMinutes = 30;
+        public boolean activeSkillsEnabled = true;
     }
 
     public static class Corazones {
@@ -239,6 +238,12 @@ public class ModConfig implements ConfigData {
         public double z = 0.5;
     }
 
+    public static class TrialMutators {
+        public boolean activado = true;
+        public int diaMinimo = 7;
+        public int fragmentosBonus = 3;
+    }
+
     public static class Visuals {
         public boolean enableBossIntroAnimations = true;
         public boolean enableTrialScreenEffects = true;
@@ -253,35 +258,34 @@ public class ModConfig implements ConfigData {
         public boolean activado = true;
         public int misionesPorDia = 3;
         public boolean resetAlCambioDia = true;
+        public boolean rerollGratis = true;
+        public boolean contratoSemanalActivado = true;
     }
 
     public static class EventosMundo {
         public boolean activado = true;
         public int cooldownEntreEventosMinutos = 90;
         public int checkCadaMinutos = 20;
+        public int cuentaRegresivaMinutos = 5;
         public float probabilidadEvento = 0.35f;
+        public int amenazaInicial = 0;
+        public int amenazaPorFallo = 8;
+        public int amenazaReducidaVictoria = 6;
+        public int radioEventoRegional = 96;
+        public int maxParticipantesEscalado = 6;
+        public int maxMobsRegional = 48;
+        public int maxMobsGlobal = 68;
+        public boolean terrenoTemporal = true;
         public boolean eclipseActivado = true;
         public boolean tormentaActivado = true;
-        public boolean horaCazaActivado = true;
+        public boolean horaCazaActivado = false;
         public boolean lunaCorruptaActivado = true;
-    }
-
-    public static class PuntosControl {
-        public boolean activado = true;
-        public int radioCaptura = 8;
-        public int ticksParaCapturar = 600;
-        public int minutosBuffRenovacion = 5;
-        public boolean soloCapturaEnPvP = true;
-        public boolean pausarCapturaConEnemigos = true;
-        public int radioEnemigosCaptura = 20;
-        public boolean eventosDefensa = true;
-        public int minutosEntreEventosDefensa = 30;
-        public int duracionEventoDefensaSegundos = 180;
-        public int mobsEventoDefensaBase = 8;
-        public String norte = "Norte";
-        public String sur = "Sur";
-        public String este = "Este";
-        public String oeste = "Oeste";
+        public boolean brechaVacioActivada = true;
+        public boolean asedioRefugioActivado = true;
+        public boolean caceriaHeraldoActivada = true;
+        public boolean lluviaFragmentosActivada = true;
+        public boolean invasionInfernalActivada = true;
+        public boolean convergenciaEndActivada = true;
     }
 
     private static ModConfig instance;
@@ -342,6 +346,24 @@ public class ModConfig implements ConfigData {
         horda.materialesGrande = Math.max(0, horda.materialesGrande);
         horda.materialesMasiva = Math.max(0, horda.materialesMasiva);
         horda.materialesExtrema = Math.max(0, horda.materialesExtrema);
+
+        config.skillTree.maxPoints = clamp(config.skillTree.maxPoints, 8, 64);
+        config.skillTree.respecExperienceLevels = clamp(config.skillTree.respecExperienceLevels, 0, 100);
+        config.skillTree.respecCooldownMinutes = clamp(config.skillTree.respecCooldownMinutes, 0, 1440);
+        config.trialMutators.diaMinimo = Math.max(0, config.trialMutators.diaMinimo);
+        config.trialMutators.fragmentosBonus = clamp(config.trialMutators.fragmentosBonus, 0, 32);
+        config.misionesDiarias.misionesPorDia = clamp(config.misionesDiarias.misionesPorDia, 1, 6);
+        config.eventosMundo.cooldownEntreEventosMinutos = clamp(config.eventosMundo.cooldownEntreEventosMinutos, 5, 1440);
+        config.eventosMundo.checkCadaMinutos = clamp(config.eventosMundo.checkCadaMinutos, 1, 120);
+        config.eventosMundo.cuentaRegresivaMinutos = clamp(config.eventosMundo.cuentaRegresivaMinutos, 1, 10);
+        config.eventosMundo.probabilidadEvento = (float) Math.max(0.0, Math.min(1.0, config.eventosMundo.probabilidadEvento));
+        config.eventosMundo.amenazaInicial = clamp(config.eventosMundo.amenazaInicial, 0, 100);
+        config.eventosMundo.amenazaPorFallo = clamp(config.eventosMundo.amenazaPorFallo, 1, 25);
+        config.eventosMundo.amenazaReducidaVictoria = clamp(config.eventosMundo.amenazaReducidaVictoria, 1, 20);
+        config.eventosMundo.radioEventoRegional = clamp(config.eventosMundo.radioEventoRegional, 48, 192);
+        config.eventosMundo.maxParticipantesEscalado = clamp(config.eventosMundo.maxParticipantesEscalado, 1, 12);
+        config.eventosMundo.maxMobsRegional = clamp(config.eventosMundo.maxMobsRegional, 12, 120);
+        config.eventosMundo.maxMobsGlobal = clamp(config.eventosMundo.maxMobsGlobal, 20, 160);
         if (isSame(horda.corazonChanceMini, 0.02)) horda.corazonChanceMini = 0.08;
         if (isSame(horda.corazonChanceHorda, 0.05)) horda.corazonChanceHorda = 0.14;
         if (isSame(horda.corazonChanceGrande, 0.10)) horda.corazonChanceGrande = 0.24;
@@ -422,13 +444,6 @@ public class ModConfig implements ConfigData {
         config.eventosMundo.cooldownEntreEventosMinutos = clamp(config.eventosMundo.cooldownEntreEventosMinutos, 5, 360);
         config.eventosMundo.checkCadaMinutos = clamp(config.eventosMundo.checkCadaMinutos, 1, 120);
         config.eventosMundo.probabilidadEvento = (float) clampDouble(config.eventosMundo.probabilidadEvento, 0.0, 1.0);
-        config.puntosControl.radioCaptura = clamp(config.puntosControl.radioCaptura, 3, 24);
-        config.puntosControl.ticksParaCapturar = clamp(config.puntosControl.ticksParaCapturar, 60, 20 * 120);
-        config.puntosControl.minutosBuffRenovacion = clamp(config.puntosControl.minutosBuffRenovacion, 1, 30);
-        config.puntosControl.radioEnemigosCaptura = clamp(config.puntosControl.radioEnemigosCaptura, 8, 48);
-        config.puntosControl.minutosEntreEventosDefensa = clamp(config.puntosControl.minutosEntreEventosDefensa, 5, 180);
-        config.puntosControl.duracionEventoDefensaSegundos = clamp(config.puntosControl.duracionEventoDefensaSegundos, 60, 600);
-        config.puntosControl.mobsEventoDefensaBase = clamp(config.puntosControl.mobsEventoDefensaBase, 3, 40);
     }
 
     private static int clamp(int value, int min, int max) {

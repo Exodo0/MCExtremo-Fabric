@@ -47,6 +47,10 @@ public final class TrialVisualClientController {
         }
     }
 
+    public static void stopAll() {
+        activeVisual = null;
+    }
+
     private static void tick(MinecraftClient client) {
         if (activeVisual == null) return;
         if (client.player == null || client.world == null || activeVisual.ticksRemaining() <= 0) {

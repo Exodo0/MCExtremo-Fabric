@@ -38,12 +38,8 @@ public class LivesManager {
         return ModConfig.get().vidas.defaultLives;
     }
 
-    public void load() {
-        mod.getDataManager().load();
-    }
-
-    public void save() {
-        mod.getDataManager().save();
+    public void resetSession() {
+        pendingEliminations.clear();
     }
 
     public int getVidas(UUID uuid) {

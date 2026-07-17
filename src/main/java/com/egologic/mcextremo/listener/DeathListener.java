@@ -17,6 +17,7 @@ public class DeathListener {
             if (!(entity instanceof ServerPlayerEntity player)) return true;
 
             MCExtremo mod = MCExtremo.getInstance();
+            if (!mod.isServerSessionReady(player.getServer())) return true;
             if (mod.getEventTrialManager().handleDeath(player)) {
                 return false;
             }

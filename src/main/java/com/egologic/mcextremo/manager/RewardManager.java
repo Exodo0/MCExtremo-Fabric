@@ -51,8 +51,11 @@ public class RewardManager {
         if (!config.recompensasActivado) return;
 
         int materials = getMaterialCount(day, config);
-        if (day >= 35 && SkillPassiveHandler.hasSkill(player, Skill.CAZADOR_T2)) {
-            materials++;
+        if (SkillPassiveHandler.hasSkill(player, Skill.ARTIFICER_SHARDS)) {
+            materials = Math.max(materials + 1, (int) Math.ceil(materials * 1.15));
+        }
+        if (SkillPassiveHandler.hasSkill(player, Skill.HUNTER_AMMO_ADV)) {
+            giveOrDrop(player, new ItemStack(Items.ARROW, 12));
         }
         if (materials > 0) {
             giveOrDrop(player, createMaterial(materials));
@@ -72,6 +75,9 @@ public class RewardManager {
 
     public void giveEventTrialRewards(ServerPlayerEntity player, int participants) {
         int materials = Math.min(24, 10 + Math.max(1, participants) * 3);
+        if (SkillPassiveHandler.hasSkill(player, Skill.ARTIFICER_SHARDS)) {
+            materials = (int) Math.ceil(materials * 1.15);
+        }
         giveOrDrop(player, createMaterial(materials));
 
         if (ModConfig.get().corazones.activado) {

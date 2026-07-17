@@ -1,4 +1,8 @@
 {
   "item.mcextremo.life_heart": "Life Heart",
-  "item.mcextremo.horde_shard": "Horde Shard"
+  "item.mcextremo.horde_shard": "Horde Shard",
+  "category.mcextremo": "MCExtremo",
+  "key.mcextremo.open_skill_tree": "Open skill tree",
+  "key.mcextremo.use_active_skill": "Use active skill",
+  "key.mcextremo.open_journal": "Open survival journal"
 }

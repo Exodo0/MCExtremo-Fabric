@@ -8,6 +8,7 @@ import com.egologic.mcextremo.entity.boss.TrialBossEntity;
 import com.egologic.mcextremo.entity.boss.TrialBossState;
 import com.egologic.mcextremo.network.TrialCinematicNetworking;
 import com.egologic.mcextremo.skilltree.SkillPassiveHandler;
+import com.egologic.mcextremo.trial.TrialMutator;
 import com.egologic.mcextremo.util.TextUtil;
 import com.egologic.mcextremo.visual.TrialVisualEvent;
 import net.minecraft.block.Blocks;
@@ -295,6 +296,14 @@ public class ReviveTrialManager {
         return true;
     }
 
+    public void endSession() {
+        for (Trial trial : activeTrials.values()) {
+            trial.bossBar().clearPlayers();
+        }
+        activeTrials.clear();
+        savedInventories.clear();
+    }
+
     private void startTrialAttempt(ServerPlayerEntity player, int attempt, boolean voluntary) {
         ModConfig.ReviveTrial config = ModConfig.get().reviveTrial;
         if (!config.activado) {
@@ -310,10 +319,12 @@ public class ReviveTrialManager {
         if (previous != null) {
             cleanupTrial(player.getServer(), previous);
         }
+        mod.getZombieHordeManager().removePlayer(player);
 
         ServerWorld world = getTrialWorld(player.getServer());
         BlockPos center = getIslandCenter(player.getUuid(), config, attempt);
         islandBuilder.generateIsland(world, center, config.radioArena);
+        TrialMutator mutator = TrialMutator.resolve(center, mod.getDataManager().getRealDay(), false);
 
         mod.getDataManager().setTrialState(player.getUuid(), voluntary ? STATE_VOLUNTARY_TRIAL : STATE_TRIAL);
         player.changeGameMode(GameMode.SURVIVAL);
@@ -339,6 +350,9 @@ public class ReviveTrialManager {
         TrialCinematicNetworking.sendVisualEvent(player, TrialVisualEvent.START_TRIAL, Vec3d.ofCenter(center), 60,
             voluntary ? "Prueba de Vidas" : "Prueba de Revivir",
             voluntary ? "Sobrevive para recuperar una vida" : "Gana tu regreso al mundo");
+        if (mutator != TrialMutator.NONE) {
+            player.sendMessage(TextUtil.literal("&dMutador: &e" + mutator.displayName + " &7- " + mutator.description), false);
+        }
         if (voluntary) {
             player.sendMessage(TextUtil.literal("&5Has iniciado una prueba voluntaria. &eSobrevive para recuperar una vida."), false);
             player.sendMessage(TextUtil.literal("&7Cooldown: &e" + config.trialVoluntarioCooldownMinutos + " minuto(s)&7."), false);
@@ -375,6 +389,13 @@ public class ReviveTrialManager {
         restoreInventory(player);
         mod.getLivesManager().restoreAfterRevive(player);
         SkillPassiveHandler.applyTrialVictoryBuff(player);
+        if (mod.getSkillTreeManager() != null) {
+            mod.getSkillTreeManager().recordReviveTrialVictory(player);
+        }
+        mod.getDailyMissionManager().onTrialComplete(player);
+        if (TrialMutator.resolve(trial.center(), mod.getDataManager().getRealDay(), false) != TrialMutator.NONE) {
+            mod.getRewardManager().giveFragments(player, ModConfig.get().trialMutators.fragmentosBonus);
+        }
         if (trial.voluntary()) {
             player.sendMessage(TextUtil.literal("&aGanaste la prueba voluntaria. &eRecuperaste una vida y tu inventario regreso."), false);
         } else {
@@ -466,6 +487,7 @@ public class ReviveTrialManager {
             if (mob instanceof ZombieEntity zombie) {
                 mod.getZombieManager().applyScaling(zombie, Math.max(35, mod.getZombieManager().getDay(world)));
             }
+            TrialMutator.resolve(center, mod.getDataManager().getRealDay(), false).apply(mob);
             if (finalWave && mob instanceof ZombieEntity zombie) {
                 equipBossZombie(zombie);
                 if (mob instanceof TrialBossEntity boss) {

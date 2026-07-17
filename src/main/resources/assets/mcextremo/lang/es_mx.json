@@ -1,4 +1,8 @@
 {
   "item.mcextremo.life_heart": "Corazon de Vida",
-  "item.mcextremo.horde_shard": "Fragmento de Horda"
+  "item.mcextremo.horde_shard": "Fragmento de Horda",
+  "category.mcextremo": "MCExtremo",
+  "key.mcextremo.open_skill_tree": "Abrir arbol de habilidades",
+  "key.mcextremo.use_active_skill": "Usar habilidad activa",
+  "key.mcextremo.open_journal": "Abrir diario de supervivencia"
 }

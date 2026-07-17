@@ -45,12 +45,6 @@ public class ZombieManager {
         dm.save();
     }
 
-    public void reduceDays(ServerWorld world, int days) {
-        DataManager dm = mod.getDataManager();
-        dm.setRealDay(Math.max(0, dm.getRealDay() - days));
-        dm.save();
-    }
-
     public void tick(ServerWorld world) {
         announceTickCounter++;
         if (announceTickCounter < 200) return;
@@ -67,6 +61,11 @@ public class ZombieManager {
             lastAnnouncedPhase = phase;
             broadcastThreatChange(phase);
         }
+    }
+
+    public void resetSession() {
+        announceTickCounter = 0;
+        lastAnnouncedPhase = null;
     }
 
     public DifficultyPhase getPhase(int day) {

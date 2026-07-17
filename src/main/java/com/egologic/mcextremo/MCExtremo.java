@@ -11,6 +11,7 @@ import com.egologic.mcextremo.listener.SkillTreeListener;
 import com.egologic.mcextremo.listener.ZombieGoalListener;
 import com.egologic.mcextremo.manager.*;
 import com.egologic.mcextremo.network.SkillTreeNetworking;
+import com.egologic.mcextremo.network.JournalNetworking;
 import com.egologic.mcextremo.network.VersionNetworking;
 import com.egologic.mcextremo.skilltree.SkillPassiveHandler;
 import com.egologic.mcextremo.skilltree.SkillTreeManager;
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,8 +47,10 @@ public class MCExtremo implements ModInitializer {
     private EventTrialManager eventTrialManager;
     private DailyMissionManager dailyMissionManager;
     private WorldEventManager worldEventManager;
-    private ControlPointManager controlPointManager;
     private UpdateChecker updateChecker;
+    private MinecraftServer activeServer;
+    private boolean serverSessionReady;
+    private long serverSessionId;
 
     @Override
     public void onInitialize() {
@@ -70,40 +74,18 @@ public class MCExtremo implements ModInitializer {
         eventTrialManager = new EventTrialManager(this);
         dailyMissionManager = new DailyMissionManager(this);
         worldEventManager = new WorldEventManager(this);
-        controlPointManager = new ControlPointManager(this);
         updateChecker = new UpdateChecker();
 
         if (ModConfig.get().skillTree.activado) {
             skillTreeManager = new SkillTreeManager(this);
-            skillTreeManager.load();
         }
 
-        livesManager.load();
-        dataManager.load();
         rewardManager.registerEvents();
 
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            if (!server.isDedicated()) {
-                LOGGER.warn("MCExtremo requiere servidor dedicado. La logica del mod queda desactivada en singleplayer.");
-                return;
-            }
-            dataManager.setServer(server);
-            hardcoreManager.apply(server);
-            if (ModConfig.get().pvpProgramado.activado) {
-                pvpScheduler.start(server);
-            }
-            updateChecker.checkAsync(false).thenAccept(info -> {
-                if (info.updateAvailable()) {
-                    LOGGER.warn("MCExtremo v" + info.latestVersion() + " disponible. Descarga: " + info.downloadUrl());
-                } else if (!info.failed()) {
-                    LOGGER.info("MCExtremo actualizado. Version local: " + info.currentVersion());
-                }
-            });
-            LOGGER.info("MCExtremo habilitado. Vidas: " + livesManager.getDefaultLives());
-        });
+        ServerLifecycleEvents.SERVER_STARTED.register(this::startServerSession);
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (!server.isDedicated()) return;
+            if (!isServerSessionReady(server)) return;
             livesManager.tick(server);
             reviveTrialManager.tick(server);
             eventTrialManager.tick(server);
@@ -113,22 +95,18 @@ public class MCExtremo implements ModInitializer {
             zombieHordeManager.tick(server.getOverworld());
             dailyMissionManager.tick(server);
             worldEventManager.tick(server);
-            controlPointManager.tick(server);
+            if (skillTreeManager != null) {
+                skillTreeManager.tick(server);
+            }
         });
 
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            livesManager.save();
-            dataManager.save();
-            if (skillTreeManager != null) {
-                skillTreeManager.save();
-            }
-            UpdateChecker.shutdown();
-        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(this::stopServerSession);
 
         registerPvpCancellation();
         SkillPassiveHandler.register();
         dailyMissionManager.registerEvents();
         SkillTreeNetworking.registerServer();
+        JournalNetworking.registerServer();
         VersionNetworking.registerServer();
 
         ClientRequirementListener.register();
@@ -139,6 +117,93 @@ public class MCExtremo implements ModInitializer {
         ModCommands.register();
 
         LOGGER.info("MCExtremo initialized!");
+    }
+
+    private void startServerSession(MinecraftServer server) {
+        serverSessionReady = false;
+        activeServer = server;
+        long sessionId = ++serverSessionId;
+
+        resetTransientState(server);
+        boolean dataLoaded = dataManager.openSession(server);
+        boolean skillsLoaded = skillTreeManager == null || skillTreeManager.openSession(server);
+        if (!dataLoaded || !skillsLoaded) {
+            LOGGER.error("MCExtremo no inicio la sesion: no se pudieron cargar los datos sin riesgo de sobrescritura.");
+            return;
+        }
+
+        hardcoreManager.apply(server);
+        if (ModConfig.get().pvpProgramado.activado) {
+            pvpScheduler.start(server);
+        }
+        updateChecker.startSession();
+        serverSessionReady = true;
+        ZombieGoalListener.initializeLoadedZombies(server);
+
+        updateChecker.checkAsync(false).thenAccept(info -> {
+            if (!isServerSessionReady(server, sessionId)) return;
+            server.execute(() -> {
+                if (!isServerSessionReady(server, sessionId)) return;
+                if (info.updateAvailable()) {
+                    LOGGER.warn("MCExtremo v" + info.latestVersion() + " disponible. Descarga: " + info.downloadUrl());
+                } else if (!info.failed()) {
+                    LOGGER.info("MCExtremo actualizado. Version local: " + info.currentVersion());
+                }
+            });
+        });
+        LOGGER.info("MCExtremo habilitado en " + (server.isDedicated() ? "servidor dedicado" : "servidor integrado")
+            + ". Vidas: " + livesManager.getDefaultLives());
+    }
+
+    private void stopServerSession(MinecraftServer server) {
+        if (activeServer != server) return;
+        serverSessionReady = false;
+        serverSessionId++;
+
+        eventTrialManager.endSession(server);
+        reviveTrialManager.endSession();
+        zombieHordeManager.endSession();
+        pvpScheduler.resetSession();
+        livesManager.resetSession();
+        dailyMissionManager.resetSession();
+        worldEventManager.endSession(server);
+        zombieManager.resetSession();
+        hardcoreManager.resetSession();
+        scoreboardManager.resetSession();
+        SkillPassiveHandler.resetSession();
+        ClientRequirementListener.resetSession();
+        ZombieGoalListener.resetSession();
+
+        if (skillTreeManager != null) {
+            skillTreeManager.closeSession();
+        }
+        dataManager.closeSession();
+        updateChecker.endSession();
+        activeServer = null;
+    }
+
+    private void resetTransientState(MinecraftServer server) {
+        eventTrialManager.endSession(server);
+        reviveTrialManager.endSession();
+        zombieHordeManager.endSession();
+        pvpScheduler.resetSession();
+        livesManager.resetSession();
+        dailyMissionManager.resetSession();
+        worldEventManager.endSession(server);
+        zombieManager.resetSession();
+        hardcoreManager.resetSession();
+        scoreboardManager.resetSession();
+        SkillPassiveHandler.resetSession();
+        ClientRequirementListener.resetSession();
+        ZombieGoalListener.resetSession();
+    }
+
+    public boolean isServerSessionReady(MinecraftServer server) {
+        return serverSessionReady && activeServer == server;
+    }
+
+    private boolean isServerSessionReady(MinecraftServer server, long sessionId) {
+        return isServerSessionReady(server) && serverSessionId == sessionId;
     }
 
     private void registerPvpCancellation() {
@@ -182,6 +247,5 @@ public class MCExtremo implements ModInitializer {
     public EventTrialManager getEventTrialManager() { return eventTrialManager; }
     public DailyMissionManager getDailyMissionManager() { return dailyMissionManager; }
     public WorldEventManager getWorldEventManager() { return worldEventManager; }
-    public ControlPointManager getControlPointManager() { return controlPointManager; }
     public UpdateChecker getUpdateChecker() { return updateChecker; }
 }

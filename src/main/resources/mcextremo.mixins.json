@@ -7,9 +7,6 @@
     "PlayerManagerMixin",
     "ZombieAttributesMixin"
   ],
-  "client": [
-    "TitleScreenMixin"
-  ],
   "injectors": {
     "defaultRequire": 1
   }

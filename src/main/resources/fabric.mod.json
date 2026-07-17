@@ -3,7 +3,7 @@
   "id": "mcextremo",
   "version": "${version}",
   "name": "MCExtremo v${version}",
-  "description": "Sistema de vidas limitadas, PvP programado y zombies inteligentes para Fabric/Arclight",
+  "description": "Supervivencia extrema cooperativa con vidas, eventos, Trials, habilidades y zombies inteligentes para Fabric/Arclight",
   "authors": ["Egologic"],
   "contact": {},
   "license": "MIT",

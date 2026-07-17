@@ -3,6 +3,8 @@ package com.egologic.mcextremo.manager;
 import com.egologic.mcextremo.MCExtremo;
 import com.egologic.mcextremo.config.ModConfig;
 import com.egologic.mcextremo.util.TextUtil;
+import com.egologic.mcextremo.skilltree.Skill;
+import com.egologic.mcextremo.skilltree.SkillPassiveHandler;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.AxeItem;
@@ -46,15 +48,33 @@ public class ArmorUpgradeManager {
             return false;
         }
 
-        int cost = config.materialesPorNivel;
+        int cost = mod.getSkillTreeManager() == null
+            ? config.materialesPorNivel
+            : mod.getSkillTreeManager().getUpgradeCost(player, config.materialesPorNivel);
         if (!mod.getRewardManager().removeMaterials(player, cost)) {
             player.sendMessage(TextUtil.literal("&cNecesitas " + cost + " Fragmentos de Horda."), false);
             return false;
         }
 
         enchantments.put(choice.enchantment(), choice.nextLevel());
+        boolean maintenanceBonus = false;
+        if (SkillPassiveHandler.hasSkill(player, Skill.ARTIFICER_DURABILITY)) {
+            double chance = SkillPassiveHandler.hasSkill(player, Skill.ARTIFICER_DURABILITY_ADV) ? 0.65 : 0.35;
+            int currentUnbreaking = enchantments.getOrDefault(Enchantments.UNBREAKING, 0);
+            if (currentUnbreaking < config.nivelMaxIrrompibilidad && player.getRandom().nextDouble() < chance) {
+                enchantments.put(Enchantments.UNBREAKING, currentUnbreaking + 1);
+                maintenanceBonus = true;
+            }
+        }
         EnchantmentHelper.set(enchantments, stack);
+        if (mod.getSkillTreeManager() != null) {
+            mod.getSkillTreeManager().recordEquipmentUpgrade(player);
+        }
+        mod.getDailyMissionManager().onEquipmentUpgraded(player);
         player.sendMessage(TextUtil.literal("&aEquipo mejorado: &e" + choice.displayName() + " " + choice.nextLevel()), false);
+        if (maintenanceBonus) {
+            player.sendMessage(TextUtil.literal("&dMantenimiento de Artifice: &e+1 Irrompibilidad adicional."), false);
+        }
         return true;
     }
 

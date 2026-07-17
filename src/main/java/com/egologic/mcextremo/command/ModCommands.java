@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.egologic.mcextremo.MCExtremo;
 import com.egologic.mcextremo.config.ModConfig;
 import com.egologic.mcextremo.util.DifficultyPhase;
+import com.egologic.mcextremo.network.JournalNetworking;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -36,14 +37,9 @@ public class ModCommands {
         return CommandSource.suggestMatching(names.stream().distinct().sorted().toList(), builder);
     };
 
-    private static final SuggestionProvider<ServerCommandSource> CONTROL_POINT_SUGGESTIONS = (ctx, builder) -> {
-        List<String> ids = new ArrayList<>(MCExtremo.getInstance().getDataManager().getControlPoints().keySet());
-        if (ids.isEmpty()) ids.addAll(List.of("norte", "sur", "este", "oeste"));
-        return CommandSource.suggestMatching(ids.stream().distinct().sorted().toList(), builder);
-    };
-
     private static final SuggestionProvider<ServerCommandSource> WORLD_EVENT_SUGGESTIONS = (ctx, builder) ->
-        CommandSource.suggestMatching(List.of("ECLIPSE_SANGRIENTO", "TORMENTA_DE_HORDA", "HORA_DE_CAZA", "LUNA_CORRUPTA"), builder);
+        CommandSource.suggestMatching(java.util.Arrays.stream(com.egologic.mcextremo.manager.WorldEventType.values())
+            .map(Enum::name).toList(), builder);
 
     private static final SuggestionProvider<ServerCommandSource> PVP_STATE_SUGGESTIONS = (ctx, builder) ->
         CommandSource.suggestMatching(List.of("on", "off"), builder);
@@ -112,7 +108,9 @@ public class ModCommands {
             )
             .then(literal("misiones")
                 .executes(ctx -> comandoMisiones(ctx.getSource()))
+                .then(literal("reroll").executes(ctx -> comandoMisionesReroll(ctx.getSource())))
             )
+            .then(literal("journal").executes(ctx -> comandoJournal(ctx.getSource())))
             .then(literal("trial")
                 .executes(ctx -> comandoTrialVoluntario(ctx.getSource()))
                 .then(literal("start")
@@ -150,29 +148,6 @@ public class ModCommands {
                     .executes(ctx -> comandoWorldEventStatus(ctx.getSource()))
                 )
             )
-            .then(literal("puntos")
-                .then(literal("info")
-                    .executes(ctx -> comandoPuntosInfo(ctx.getSource()))
-                )
-                .then(literal("generar")
-                    .requires(s -> s.hasPermissionLevel(2))
-                    .executes(ctx -> comandoPuntosGenerar(ctx.getSource()))
-                )
-                .then(literal("defensa")
-                    .requires(s -> s.hasPermissionLevel(2))
-                    .then(argument("id", StringArgumentType.word())
-                        .suggests(CONTROL_POINT_SUGGESTIONS)
-                        .executes(ctx -> comandoPuntosDefensa(ctx.getSource(), StringArgumentType.getString(ctx, "id")))
-                    )
-                )
-                .then(literal("renovar")
-                    .requires(s -> s.hasPermissionLevel(2))
-                    .then(argument("id", StringArgumentType.word())
-                        .suggests(CONTROL_POINT_SUGGESTIONS)
-                        .executes(ctx -> comandoPuntosRenovar(ctx.getSource(), StringArgumentType.getString(ctx, "id")))
-                    )
-                )
-            )
             .then(literal("hearts")
                 .executes(ctx -> comandoCorazones(ctx.getSource(), null))
                 .then(argument("player", StringArgumentType.word())
@@ -188,12 +163,6 @@ public class ModCommands {
                 .requires(s -> s.hasPermissionLevel(2))
                 .then(argument("amount", IntegerArgumentType.integer(1))
                     .executes(ctx -> comandoSaltarDias(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "amount")))
-                )
-            )
-            .then(literal("reducedays")
-                .requires(s -> s.hasPermissionLevel(2))
-                .then(argument("amount", IntegerArgumentType.integer(1))
-                    .executes(ctx -> comandoReducirDias(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "amount")))
                 )
             )
             .then(literal("skills")
@@ -330,13 +299,33 @@ public class ModCommands {
         return 1;
     }
 
+    private static int comandoJournal(ServerCommandSource source) {
+        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores pueden abrir el diario."), false);
+            return 0;
+        }
+        if (JournalNetworking.send(player)) return 1;
+        source.sendFeedback(() -> Text.literal("\u00A7cEl cliente MCExtremo actualizado es necesario para abrir el diario."), false);
+        return 0;
+    }
+
+    private static int comandoMisionesReroll(ServerCommandSource source) {
+        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores pueden cambiar misiones."), false);
+            return 0;
+        }
+        if (MCExtremo.getInstance().getDailyMissionManager().rerollMission(player)) return 1;
+        source.sendFeedback(() -> Text.literal("\u00A7cNo tienes un reroll disponible hoy o ya completaste todas las misiones."), false);
+        return 0;
+    }
+
     private static int comandoWorldEventStart(ServerCommandSource source, String tipo) {
         boolean started = MCExtremo.getInstance().getWorldEventManager().forceStart(source.getServer(), tipo);
         if (started) {
             source.sendFeedback(() -> Text.literal("\u00A7aEvento mundial programado: " + tipo), true);
             return 1;
         }
-        source.sendFeedback(() -> Text.literal("\u00A7cNo se pudo iniciar. Tipos: ECLIPSE_SANGRIENTO, TORMENTA_DE_HORDA, HORA_DE_CAZA, LUNA_CORRUPTA"), false);
+        source.sendFeedback(() -> Text.literal("\u00A7cNo se pudo iniciar. Revisa /mce evento status y el tipo indicado."), false);
         return 0;
     }
 
@@ -350,49 +339,6 @@ public class ModCommands {
         String status = MCExtremo.getInstance().getWorldEventManager().status();
         source.sendFeedback(() -> Text.literal("\u00A7eEvento mundial: \u00A7f" + status), false);
         return 1;
-    }
-
-    private static int comandoPuntosGenerar(ServerCommandSource source) {
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendFeedback(() -> Text.literal("\u00A7cSolo puedes generar puntos desde una posicion de jugador."), false);
-            return 0;
-        }
-        if (player.getWorld() != source.getServer().getOverworld()) {
-            source.sendFeedback(() -> Text.literal("\u00A7cLos puntos de control solo pueden generarse en el Overworld."), false);
-            return 0;
-        }
-        MCExtremo.getInstance().getControlPointManager().generate(source.getServer().getOverworld(), player.getBlockPos());
-        source.sendFeedback(() -> Text.literal("\u00A7aPuntos de control generados alrededor de tu posicion."), true);
-        return 1;
-    }
-
-    private static int comandoPuntosInfo(ServerCommandSource source) {
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores pueden ver puntos."), false);
-            return 0;
-        }
-        MCExtremo.getInstance().getControlPointManager().showInfo(player);
-        return 1;
-    }
-
-    private static int comandoPuntosDefensa(ServerCommandSource source, String id) {
-        boolean started = MCExtremo.getInstance().getControlPointManager().forceDefense(source.getServer(), id);
-        if (started) {
-            source.sendFeedback(() -> Text.literal("\u00A7aDefensa forzada para el punto " + id + "."), true);
-            return 1;
-        }
-        source.sendFeedback(() -> Text.literal("\u00A7cNo se pudo iniciar defensa. Revisa que exista, tenga dueno online y no tenga otra defensa activa."), false);
-        return 0;
-    }
-
-    private static int comandoPuntosRenovar(ServerCommandSource source, String id) {
-        boolean started = MCExtremo.getInstance().getControlPointManager().rebuildOutpost(source.getServer().getOverworld(), id);
-        if (started) {
-            source.sendFeedback(() -> Text.literal("\u00A7aRenovacion iniciada para el punto " + id + "."), true);
-            return 1;
-        }
-        source.sendFeedback(() -> Text.literal("\u00A7cNo se pudo renovar. El punto no existe o todavia no tiene dueno."), false);
-        return 0;
     }
 
     private static int comandoRevivir(ServerCommandSource source, String nombre) {
@@ -647,20 +593,6 @@ public class ModCommands {
         return 1;
     }
 
-    private static int comandoReducirDias(ServerCommandSource source, int days) {
-        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores."), false);
-            return 0;
-        }
-        ServerWorld serverWorld = (ServerWorld) player.getWorld();
-        MCExtremo mod = MCExtremo.getInstance();
-        mod.getZombieManager().reduceDays(serverWorld, days);
-        int newDay = mod.getZombieManager().getDay(serverWorld);
-        source.sendFeedback(() -> Text.literal("\u00A7aRetrocediste " + days + " dia(s). Ahora es dia " + newDay + "."), true);
-        source.sendFeedback(() -> Text.literal("\u00A7eMultiplicador: " + mod.getZombieManager().getMultiplier(newDay) + "x"), false);
-        return 1;
-    }
-
     private static int comandoSpawnZombie(ServerCommandSource source) {
         if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
             source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores."), false);
@@ -702,34 +634,6 @@ public class ModCommands {
         return 1;
     }
 
-    private static int comandoAyuda(ServerCommandSource source) {
-        source.sendFeedback(() -> Text.literal("\u00A76=== MCExtremo ==="), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce lives \u00A77- Ver tus vidas"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce lives <player> \u00A77- Ver vidas de otro"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce setlives <player> <amount> \u00A77- Establecer vidas"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce addlives <player> <amount> \u00A77- Agregar vidas"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce pvp <on|off> \u00A77- Activar/desactivar PvP"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce revive <player> \u00A77- Revivir jugador"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce status [player] \u00A77- Ver estado"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce dead \u00A77- Listar eliminados"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce upgrade \u00A77- Mejorar equipo o herramienta en mano con fragmentos"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce hearts [player] \u00A77- Ver corazones extra"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce trial \u00A77- Prueba voluntaria para recuperar una vida"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce event start|stop|status \u00A77- Event trial grupal"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce revivearena set|test \u00A77- Configurar/probar arena"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce scoreboard \u00A77- Actualizar scoreboard"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce reload \u00A77- Recargar config"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce skills \u00A77- Abrir arbol de habilidades"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce config \u00A77- Ver/modificar config"), false);
-        source.sendFeedback(() -> Text.literal("\u00A76--- Zombies ---"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce days \u00A77- Ver dia actual y nivel"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce skipdays <amount> \u00A77- Saltar dias"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce reducedays <amount> \u00A77- Retroceder dias"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce spawnzombie \u00A77- Spawn zombie mejorado"), false);
-        source.sendFeedback(() -> Text.literal("\u00A7e/mce zombieinfo \u00A77- Info zombies cercanos"), false);
-        return 1;
-    }
-
     private static int comandoAyudaMce(ServerCommandSource source) {
         source.sendFeedback(() -> Text.literal("\u00A76=== MCExtremo Shortcuts (/mce) ==="), false);
         source.sendFeedback(() -> Text.literal("\u00A7e/mce lives [player] \u00A77- Check lives"), false);
@@ -738,6 +642,8 @@ public class ModCommands {
         source.sendFeedback(() -> Text.literal("\u00A7e/mce skills \u00A77- Open skill tree"), false);
         source.sendFeedback(() -> Text.literal("\u00A7e/mce skills info \u00A77- List unlocked skills"), false);
         source.sendFeedback(() -> Text.literal("\u00A7e/mce upgrade \u00A77- Upgrade held gear/tool"), false);
+        source.sendFeedback(() -> Text.literal("\u00A7e/mce journal \u00A77- Open survival journal"), false);
+        source.sendFeedback(() -> Text.literal("\u00A7e/mce misiones [reroll] \u00A77- Daily and weekly progression"), false);
         source.sendFeedback(() -> Text.literal("\u00A7e/mce trial \u00A77- Start life recovery trial"), false);
         source.sendFeedback(() -> Text.literal("\u00A7e/mce event start|stop|status \u00A77- Group event trial"), false);
         source.sendFeedback(() -> Text.literal("\u00A7e/mce hearts [player] \u00A77- Check extra hearts"), false);
@@ -786,15 +692,17 @@ public class ModCommands {
         }
         MCExtremo mod = MCExtremo.getInstance();
         var unlocked = mod.getSkillTreeManager().getUnlockedSkills(player.getUuid());
+        var state = mod.getSkillTreeManager().getState(player.getUuid());
         source.sendFeedback(() -> Text.literal("\u00A76=== Tus Habilidades ==="), false);
         source.sendFeedback(() -> Text.literal("\u00A7eDesbloqueadas: \u00A7f" + unlocked.size() + "/"
             + com.egologic.mcextremo.skilltree.Skill.values().length), false);
-        source.sendFeedback(() -> Text.literal("\u00A7eNiveles: \u00A7f" + player.experienceLevel), false);
+        source.sendFeedback(() -> Text.literal("\u00A7ePuntos disponibles: \u00A7f" + state.unspentPoints
+            + " \u00A78| \u00A7eInvertidos: \u00A7f" + mod.getSkillTreeManager().getSpentPoints(player.getUuid())), false);
         for (com.egologic.mcextremo.skilltree.Skill skill : com.egologic.mcextremo.skilltree.Skill.values()) {
             boolean has = unlocked.contains(skill.getId());
             String status = has ? "\u00A7a\u2714" : "\u00A7c\u2716";
             source.sendFeedback(() -> Text.literal("  " + status + " " + skill.getDisplayName() +
-                (has ? "" : " \u00A77(" + skill.getCost() + " lvl)")), false);
+                (has ? "" : " \u00A77(" + skill.getCost() + " pt)")), false);
         }
         return 1;
     }

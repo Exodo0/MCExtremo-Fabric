@@ -17,22 +17,42 @@ import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.Difficulty;
 
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class ZombieGoalListener {
+    private static final Set<UUID> initializedZombies = ConcurrentHashMap.newKeySet();
 
     public static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity instanceof ZombieEntity zombie) {
-                if (zombie.getCommandTags().contains("mcextremo_trial")) return;
-                if (zombie.getCommandTags().contains("mcextremo_event_trial")) return;
-                MCExtremo mod = MCExtremo.getInstance();
-                if (mod != null && mod.getZombieManager() != null) {
-                    ServerWorld serverWorld = (ServerWorld) world;
-                    int day = mod.getZombieManager().getDay(serverWorld);
-                    mod.getZombieManager().applyScaling(zombie, day);
-                }
-                addGoals(zombie);
+                initializeZombie(zombie, (ServerWorld) world);
             }
         });
+    }
+
+    public static void initializeLoadedZombies(net.minecraft.server.MinecraftServer server) {
+        for (ServerWorld world : server.getWorlds()) {
+            for (var entity : world.iterateEntities()) {
+                if (entity instanceof ZombieEntity zombie) initializeZombie(zombie, world);
+            }
+        }
+    }
+
+    public static void resetSession() {
+        initializedZombies.clear();
+    }
+
+    private static void initializeZombie(ZombieEntity zombie, ServerWorld world) {
+        if (zombie.getCommandTags().contains("mcextremo_trial")) return;
+        if (zombie.getCommandTags().contains("mcextremo_event_trial")) return;
+        MCExtremo mod = MCExtremo.getInstance();
+        if (mod == null || !mod.isServerSessionReady(world.getServer())) return;
+        if (!initializedZombies.add(zombie.getUuid())) return;
+        int day = mod.getZombieManager().getDay(world);
+        mod.getZombieManager().applyScaling(zombie, day);
+        addGoals(zombie);
     }
 
     private static void addGoals(ZombieEntity zombie) {

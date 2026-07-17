@@ -1,5 +1,6 @@
 package com.egologic.mcextremo.listener;
 
+import com.egologic.mcextremo.MCExtremo;
 import com.egologic.mcextremo.network.SkillTreeNetworking;
 import com.egologic.mcextremo.network.VersionNetworking;
 import com.egologic.mcextremo.util.TextUtil;
@@ -33,7 +34,7 @@ public final class ClientRequirementListener {
 
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (server.isHost(handler.getPlayer().getGameProfile())) return;
+            if (isIntegratedHost(handler.getPlayer())) return;
             pendingChecks.put(handler.getPlayer().getUuid(), new PendingCheck(handler.getPlayer(), CHECK_DELAY_TICKS, null));
         });
 
@@ -41,6 +42,7 @@ public final class ClientRequirementListener {
             pendingChecks.remove(handler.getPlayer().getUuid()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!MCExtremo.getInstance().isServerSessionReady(server)) return;
             for (Map.Entry<UUID, PendingCheck> entry : pendingChecks.entrySet()) {
                 PendingCheck check = entry.getValue().tick();
                 if (check.ticks() > 0) {
@@ -69,6 +71,7 @@ public final class ClientRequirementListener {
     }
 
     public static void acceptClientVersion(ServerPlayerEntity player, String clientVersion) {
+        if (isIntegratedHost(player)) return;
         PendingCheck check = pendingChecks.get(player.getUuid());
         if (check == null) {
             if (!isCompatible(player, clientVersion)) return;
@@ -79,6 +82,17 @@ public final class ClientRequirementListener {
             return;
         }
         pendingChecks.remove(player.getUuid());
+    }
+
+    public static void resetSession() {
+        pendingChecks.clear();
+    }
+
+    private static boolean isIntegratedHost(ServerPlayerEntity player) {
+        return player != null
+            && player.getServer() != null
+            && !player.getServer().isDedicated()
+            && player.getServer().isHost(player.getGameProfile());
     }
 
     private static boolean isCompatible(ServerPlayerEntity player, String clientVersion) {
