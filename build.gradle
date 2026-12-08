@@ -55,7 +55,14 @@ dependencies {
     include "org.ladysnake:satin:${project.satin_version}"
 
     // YACL is only used for the local client-preferences screen and remains an optional client mod.
-    modClientImplementation "dev.isxander:yet-another-config-lib:${project.yacl_version}"
+    modClientImplementation("dev.isxander:yet-another-config-lib:${project.yacl_version}") {
+        // Minecraft/Fabric already supplies these at the project versions. Letting YACL
+        // bring its own Loader in a Loom dev launch combines Loader 0.16.7 with Loom's
+        // older Mixin and crashes before the client initializes.
+        exclude(group: 'net.fabricmc', module: 'fabric-loader')
+        exclude(group: 'net.fabricmc.fabric-api', module: 'fabric-api')
+        exclude(group: 'net.fabricmc.fabric-api', module: 'fabric-resource-loader-v0')
+    }
 }
 
 processResources {
