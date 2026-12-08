@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
+import com.egologic.mcextremo.client.settings.ClientPreferences;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -25,7 +26,11 @@ public final class WorldEventVisualClient {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean active = bloodEclipseActive && client.world != null
                 && client.world.getRegistryKey().equals(World.OVERWORLD);
-            intensity = MathHelper.clamp(intensity + (active ? .025f : -.04f), 0, 1);
+            if (ClientPreferences.get().reduceMotion) {
+                intensity = active ? 1.0f : 0.0f;
+            } else {
+                intensity = MathHelper.clamp(intensity + (active ? .025f : -.04f), 0, 1);
+            }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             bloodEclipseActive = false;

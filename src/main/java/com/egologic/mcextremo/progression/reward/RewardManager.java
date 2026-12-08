@@ -114,7 +114,8 @@ public class RewardManager {
         if (!config.activados || !(killed.getWorld() instanceof ServerWorld world)) return;
         boolean reviveTrial = killed.getCommandTags().contains(TrialMobAppearance.REVIVE_TRIAL_TAG);
         boolean eventTrial = killed.getCommandTags().contains(TrialMobAppearance.EVENT_TRIAL_TAG);
-        if (!reviveTrial && !eventTrial) return;
+        boolean dungeonTrial = killed.getCommandTags().contains(TrialMobAppearance.DUNGEON_TRIAL_TAG);
+        if (!reviveTrial && !eventTrial && !dungeonTrial) return;
 
         boolean boss = killed instanceof TrialBossEntity || killed.getCommandTags().contains(TrialMobAppearance.BOSS_TAG);
         boolean elite = killed.getCommandTags().contains(TrialMobAppearance.ELITE_TAG);

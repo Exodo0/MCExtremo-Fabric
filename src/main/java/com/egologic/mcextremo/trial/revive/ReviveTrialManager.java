@@ -514,9 +514,7 @@ public class ReviveTrialManager {
             TrialMobAppearance.reveal(mob);
             TrialMobAppearance.arrival(mob);
             world.spawnEntity(mob);
-            if (mob instanceof ZombieEntity zombie) {
-                mod.getZombieManager().applyScaling(zombie, mod.getZombieManager().getDay(world));
-            }
+            mod.getZombieManager().applyTrialScaling(mob, mod.getDataManager().getRealDay());
             TrialMutator.resolve(center, mod.getDataManager().getRealDay(), false).apply(mob);
             if (finalWave && mob instanceof ZombieEntity zombie) {
                 equipBossZombie(zombie);
@@ -1044,7 +1042,7 @@ public class ReviveTrialManager {
         boss.setTarget(player);
         TrialMobAppearance.reveal(boss);
         world.spawnEntity(boss);
-        mod.getZombieManager().applyScaling(boss, mod.getZombieManager().getDay(world));
+        mod.getZombieManager().applyTrialScaling(boss, mod.getDataManager().getRealDay());
         equipBossZombie(boss);
         trial.mobIds().add(boss.getUuid());
         player.sendMessage(TextUtil.literal("&5El Coloso vuelve al campo de batalla."), false);
@@ -1107,7 +1105,7 @@ public class ReviveTrialManager {
             TrialMobAppearance.reveal(zombie);
             TrialMobAppearance.arrival(zombie);
             world.spawnEntity(zombie);
-            mod.getZombieManager().applyScaling(zombie, mod.getZombieManager().getDay(world));
+            mod.getZombieManager().applyTrialScaling(zombie, mod.getDataManager().getRealDay());
             mobIds.add(zombie.getUuid());
         }
     }

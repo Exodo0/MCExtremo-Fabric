@@ -3,6 +3,7 @@ package com.egologic.mcextremo.client;
 import com.egologic.mcextremo.config.ModConfig;
 import com.egologic.mcextremo.trial.visual.TrialVisualEvent;
 import com.egologic.mcextremo.client.ui.ExtremoTheme;
+import com.egologic.mcextremo.client.settings.ClientPreferences;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -36,7 +37,7 @@ public final class TrialVisualClientController {
         int ticks = Math.max(1, durationTicks);
         activeVisual = new ActiveVisual(event, pos, ticks, ticks, title == null ? "" : title, subtitle == null ? "" : subtitle);
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player != null) {
+        if (client.player != null && !ClientPreferences.get().reduceMotion) {
             switch (event) {
                 case START_TRIAL -> client.player.playSound(SoundEvents.BLOCK_END_PORTAL_SPAWN, 0.75f, 0.9f);
                 case HORDE_START -> client.player.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 0.6f, 1.15f);
@@ -45,6 +46,7 @@ public final class TrialVisualClientController {
                 case BOSS_DEATH -> client.player.playSound(SoundEvents.ENTITY_ENDER_DRAGON_DEATH, 0.8f, 1.0f);
                 case TRIAL_COMPLETE -> client.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.0f);
                 case TRIAL_FAILED -> client.player.playSound(SoundEvents.ENTITY_WITHER_HURT, 0.8f, 0.7f);
+                case DUNGEON_ROOM -> client.player.playSound(SoundEvents.BLOCK_CHAIN_PLACE, 0.55f, 0.8f);
             }
         }
     }
@@ -59,7 +61,7 @@ public final class TrialVisualClientController {
             activeVisual = null;
             return;
         }
-        if (activeVisual.ticksRemaining() % 4 == 0) {
+        if (!ClientPreferences.get().reduceMotion && activeVisual.ticksRemaining() % 4 == 0) {
             int count = activeVisual.event() == TrialVisualEvent.HORDE_START ? 10 : 16;
             int particleBudget = Math.max(0, ModConfig.get().visuals.maxVisualParticlesPerTick);
             int emitted = 0;
@@ -91,7 +93,8 @@ public final class TrialVisualClientController {
     private static void renderHud(DrawContext context, float tickDelta) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (activeVisual == null || client.player == null || client.options.hudHidden) return;
-        if (!ModConfig.get().visuals.enableTrialScreenEffects) return;
+        if (!ModConfig.get().visuals.enableTrialScreenEffects || !ClientPreferences.get().cinematicAnnouncements
+            || ClientPreferences.get().reduceMotion) return;
         float alpha = getFadeAlpha(activeVisual, tickDelta);
         if (alpha <= .02f || activeVisual.title().isBlank()) return;
         ExtremoTheme.prepare();
@@ -105,6 +108,7 @@ public final class TrialVisualClientController {
             case TRIAL_FAILED -> ExtremoTheme.RED;
             case TRIAL_COMPLETE -> ExtremoTheme.GREEN;
             case HORDE_START -> ExtremoTheme.CYAN;
+            case DUNGEON_ROOM -> ExtremoTheme.CYAN;
             default -> ExtremoTheme.VIOLET;
         };
         context.fill(left, top, left + panelWidth, top + 44, (opacity << 24) | 0x101627);

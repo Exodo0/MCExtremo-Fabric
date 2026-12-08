@@ -41,6 +41,7 @@ public class ModConfig implements ConfigData {
     public Mejoras mejoras = new Mejoras();
     public ReviveTrial reviveTrial = new ReviveTrial();
     public EventTrial eventTrial = new EventTrial();
+    public DungeonTrial dungeonTrial = new DungeonTrial();
     public TrialDrops trialDrops = new TrialDrops();
     public TrialMutators trialMutators = new TrialMutators();
     public Visuals visuals = new Visuals();
@@ -278,6 +279,22 @@ public class ModConfig implements ConfigData {
         public double x = 0.5;
         public double y = 120.0;
         public double z = 0.5;
+    }
+
+    /** Solo, room-based castle Trial. Its arena is generated in an isolated world-grid slot per player. */
+    public static class DungeonTrial {
+        public boolean activado = true;
+        public String world = "minecraft:the_end";
+        public double x = 5000.5;
+        public double y = 80.0;
+        public double z = 5000.5;
+        public int distanciaEntreMazmorras = 256;
+        public int preparacionSegundos = 5;
+        public int enemigosSalaIniciales = 3;
+        public int fragmentosAlGanar = 12;
+        public double jefeVidaExtra = 100.0;
+        public double jefeDanoExtra = 4.0;
+        public double jefeArmaduraExtra = 6.0;
     }
 
     public static class TrialMutators {
@@ -529,6 +546,17 @@ public class ModConfig implements ConfigData {
         config.eventTrial.introRadioSpawn = clamp(config.eventTrial.introRadioSpawn, 6, 32);
         config.eventTrial.distanciaEntreArenas = clamp(config.eventTrial.distanciaEntreArenas, 512, 20000);
 
+        config.dungeonTrial.distanciaEntreMazmorras = clamp(config.dungeonTrial.distanciaEntreMazmorras, 192, 1024);
+        config.dungeonTrial.preparacionSegundos = clamp(config.dungeonTrial.preparacionSegundos, 2, 30);
+        config.dungeonTrial.enemigosSalaIniciales = clamp(config.dungeonTrial.enemigosSalaIniciales, 2, 8);
+        config.dungeonTrial.fragmentosAlGanar = clamp(config.dungeonTrial.fragmentosAlGanar, 0, 64);
+        config.dungeonTrial.x = finiteClamp(config.dungeonTrial.x, -29_999_984.0, 29_999_984.0, 5000.5);
+        config.dungeonTrial.y = finiteClamp(config.dungeonTrial.y, -2032.0, 2032.0, 80.0);
+        config.dungeonTrial.z = finiteClamp(config.dungeonTrial.z, -29_999_984.0, 29_999_984.0, 5000.5);
+        config.dungeonTrial.jefeVidaExtra = clampDouble(config.dungeonTrial.jefeVidaExtra, 20.0, 1000.0);
+        config.dungeonTrial.jefeDanoExtra = clampDouble(config.dungeonTrial.jefeDanoExtra, 0.0, 40.0);
+        config.dungeonTrial.jefeArmaduraExtra = clampDouble(config.dungeonTrial.jefeArmaduraExtra, 0.0, 30.0);
+
         config.visuals.bossIntroDurationTicks = clamp(config.visuals.bossIntroDurationTicks, 20, 160);
         config.visuals.phaseTransitionDurationTicks = clamp(config.visuals.phaseTransitionDurationTicks, 20, 160);
         config.visuals.bossDeathDurationTicks = clamp(config.visuals.bossDeathDurationTicks, 20, 160);
@@ -553,6 +581,7 @@ public class ModConfig implements ConfigData {
         if (config.mejoras == null) config.mejoras = new Mejoras();
         if (config.reviveTrial == null) config.reviveTrial = new ReviveTrial();
         if (config.eventTrial == null) config.eventTrial = new EventTrial();
+        if (config.dungeonTrial == null) config.dungeonTrial = new DungeonTrial();
         if (config.trialDrops == null) config.trialDrops = new TrialDrops();
         if (config.trialMutators == null) config.trialMutators = new TrialMutators();
         if (config.visuals == null) config.visuals = new Visuals();

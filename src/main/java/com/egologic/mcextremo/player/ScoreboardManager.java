@@ -30,8 +30,10 @@ public final class ScoreboardManager {
         if (!ServerPlayNetworking.canSend(player, StatusHudNetworking.STATUS)) return;
         if (initialized.add(player.getUuid())) clearLegacyScoreboard(player);
         var config = ModConfig.get();
-        String event = mod.getEventTrialManager().isParticipant(player.getUuid())
-            ? mod.getEventTrialManager().getStatus() : mod.getWorldEventManager().scoreboardStatus();
+        String event = mod.getDungeonTrialManager().isInTrial(player.getUuid())
+            ? mod.getDungeonTrialManager().getStatus(player.getUuid())
+            : mod.getEventTrialManager().isParticipant(player.getUuid())
+                ? mod.getEventTrialManager().getStatus() : mod.getWorldEventManager().scoreboardStatus();
         var status = new StatusHudNetworking.Status(config.scoreboard.activado, plain(config.scoreboard.titulo, 128),
             player.getGameProfile().getName(), mod.getLivesManager().getVidas(player.getUuid()),
             mod.getLivesManager().getDefaultLives(), mod.getDataManager().getRealDay(),

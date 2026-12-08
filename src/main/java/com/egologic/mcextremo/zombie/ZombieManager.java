@@ -5,6 +5,7 @@ import com.egologic.mcextremo.config.ModConfig;
 import com.egologic.mcextremo.zombie.DifficultyPhase;
 import com.egologic.mcextremo.util.TextUtil;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -140,6 +141,27 @@ public class ZombieManager {
         if (armorAttr != null) {
             armorAttr.setBaseValue(level * difficulty.armaduraPorNivel);
         }
+    }
+
+    /** Apply shared day/XP progression to every hostile type used by Trial combat. */
+    public void applyTrialScaling(MobEntity mob, int day) {
+        int level = getProgressionLevel(day);
+        if (level <= 0) return;
+
+        ModConfig.DificultadProgresiva difficulty = ModConfig.get().dificultad;
+        var health = mob.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
+        if (health != null) {
+            health.setBaseValue(Math.max(1.0, health.getBaseValue() * (1.0 + level * difficulty.vidaPorNivel)));
+            mob.setHealth((float) health.getBaseValue());
+        }
+        var damage = mob.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE);
+        if (damage != null) damage.setBaseValue(Math.max(0.0, damage.getBaseValue() * (1.0 + level * difficulty.danoPorNivel)));
+        var speed = mob.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        if (speed != null) speed.setBaseValue(Math.max(0.0, speed.getBaseValue() + level * difficulty.velocidadPorNivel));
+        var follow = mob.getAttributeInstance(EntityAttributes.GENERIC_FOLLOW_RANGE);
+        if (follow != null) follow.setBaseValue(Math.max(0.0, follow.getBaseValue() + level * difficulty.alcancePorNivel));
+        var armor = mob.getAttributeInstance(EntityAttributes.GENERIC_ARMOR);
+        if (armor != null) armor.setBaseValue(Math.max(0.0, armor.getBaseValue() + level * difficulty.armaduraPorNivel));
     }
 
     public void applyHordeSpeedBoost(ZombieEntity zombie) {

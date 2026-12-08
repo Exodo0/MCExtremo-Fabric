@@ -28,8 +28,7 @@ public final class WelcomeGuideManager {
     }
 
     public boolean canReceive(ServerPlayerEntity player) {
-        return player.isAlive() && !player.isSpectator() && !mod.getReviveTrialManager().isInTrial(player.getUuid())
-            && !mod.getEventTrialManager().isParticipant(player.getUuid());
+        return player.isAlive() && !player.isSpectator() && !mod.isTrialParticipant(player.getUuid());
     }
 
     public boolean give(ServerPlayerEntity player) {

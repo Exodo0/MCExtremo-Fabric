@@ -466,6 +466,10 @@ public class SkillTreeManager {
         awardMilestone(player, "event_trial", 3);
     }
 
+    public void recordDungeonTrialVictory(ServerPlayerEntity player) {
+        awardMilestone(player, "dungeon_trial", 3);
+    }
+
     public void recordWorldEventVictory(ServerPlayerEntity player, String eventId) {
         awardMilestone(player, "world_event_" + eventId.toLowerCase(), 1);
     }

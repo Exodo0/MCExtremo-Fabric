@@ -33,7 +33,8 @@ public final class TrialWaveCombat {
         if (!(mob.getWorld() instanceof ServerWorld)) return false;
         var tags = mob.getCommandTags();
         return !tags.contains(TrialMobAppearance.BOSS_TAG)
-            && (tags.contains(TrialMobAppearance.REVIVE_TRIAL_TAG) || tags.contains(TrialMobAppearance.EVENT_TRIAL_TAG))
+            && (tags.contains(TrialMobAppearance.REVIVE_TRIAL_TAG) || tags.contains(TrialMobAppearance.EVENT_TRIAL_TAG)
+                || tags.contains(TrialMobAppearance.DUNGEON_TRIAL_TAG))
             && (mob instanceof ZombieEntity || mob instanceof AbstractSkeletonEntity || mob instanceof SpiderEntity);
     }
 
@@ -123,9 +124,7 @@ public final class TrialWaveCombat {
             || player.getWorld() != mob.getWorld() || mob.squaredDistanceTo(player) > 32 * 32) return false;
         MCExtremo mod = MCExtremo.getInstance();
         if (mod == null || !mod.isServerSessionReady(player.getServer())) return false;
-        return mob.getCommandTags().contains(TrialMobAppearance.EVENT_TRIAL_TAG)
-            ? mod.getEventTrialManager().isParticipant(player.getUuid())
-            : mod.getReviveTrialManager().isInTrial(player.getUuid());
+        return mod.isTrialParticipant(player.getUuid());
     }
 
     public boolean isActive() { return action != Action.NONE; }

@@ -19,6 +19,7 @@ MCExtremo transforma Survival en una experiencia cooperativa de dificultad progr
 - [Misiones y contratos](#misiones-y-contratos)
 - [Trial de revive](#trial-de-revive)
 - [Event Trial grupal](#event-trial-grupal)
+- [Trial de la Fortaleza](#trial-de-la-fortaleza)
 - [Director de eventos](#director-de-eventos)
 - [Configuracion](#configuracion)
 - [Persistencia](#persistencia)
@@ -36,6 +37,8 @@ MCExtremo transforma Survival en una experiencia cooperativa de dificultad progr
 | Fabric API | 0.97.3+1.20.4 |
 | Cloth Config | 13.0.121 |
 | GeckoLib | 4.4.4 o superior para 1.20.4 |
+| Satin | 1.16.0, incluido dentro del JAR para el postprocesado del cliente |
+| YetAnotherConfigLib (YACL) | Opcional en el cliente, para abrir las preferencias visuales con `P` |
 
 El mod debe estar instalado en ambos lados:
 
@@ -80,10 +83,11 @@ Servidor y cliente deben usar el mismo JAR. El handshake distingue entre cliente
 
 ### Cliente
 
-1. Instala Fabric 1.20.4 y las mismas dependencias.
+1. Instala Fabric 1.20.4 y las mismas dependencias. Satin ya viene dentro del JAR de MCExtremo.
 2. Coloca el mismo JAR de MCExtremo en la carpeta `mods/` del perfil.
 3. Elimina JARs antiguos para evitar IDs duplicados o un handshake incorrecto.
-4. Configura las teclas `K`, `V` y `J` desde Controles.
+4. Instala YACL en el cliente si quieres abrir el panel local de preferencias con `P`.
+5. Configura las teclas `K`, `V`, `J`, `H` y `P` desde Controles.
 
 ### SinglePlayer
 
@@ -108,8 +112,10 @@ El ciclo principal es sobrevivir al paso de los dias, completar objetivos, mejor
 | `K` | Abrir Skill Tree 2.0 |
 | `V` | Usar la habilidad activa equipada |
 | `J` | Abrir Diario de Supervivencia |
+| `H` | Mostrar u ocultar el HUD de MCExtremo |
+| `P` | Abrir preferencias visuales locales (requiere YACL opcional) |
 
-Los controles son configurables. El servidor valida desbloqueos, cooldowns, misiones, recompensas y activaciones.
+Los controles son configurables. El servidor valida desbloqueos, cooldowns, misiones, recompensas y activaciones. Las preferencias de `P` se guardan en `config/mcextremo-client.json` y nunca se envian al servidor. Permiten activar o ajustar la intensidad del filtro rojo de la Blood Moon y reducir movimiento. Si no instalas YACL, el mod conserva los valores predeterminados y el resto de MCExtremo sigue funcionando.
 
 ## Guia de bienvenida y HUD
 
@@ -142,6 +148,9 @@ Todos los comandos estan bajo `/mce`. El alias historico `/mcextremo` no se regi
 | `/mce skills info` | Listar nodos, puntos y habilidades desbloqueadas |
 | `/mce upgrade` | Abrir el menú de mejoras y elegir equipo |
 | `/mce trial` | Iniciar Trial voluntario para recuperar una vida |
+| `/mce trial dungeon` | Entrar al Trial individual de la Fortaleza del Velo |
+| `/mce trial dungeon leave` | Abandonar el Trial y volver al punto de entrada |
+| `/mce trial dungeon status` | Consultar tu sala y estado actual |
 
 ### Administradores
 
@@ -159,6 +168,7 @@ Requieren nivel de permiso 2.
 | `/mce trial event start` | Iniciar Event Trial grupal |
 | `/mce trial event stop` | Detener Event Trial grupal |
 | `/mce trial event status` | Consultar Event Trial grupal |
+| `/mce trial dungeon set` | Guardar dimension y ubicacion base de la Fortaleza |
 | `/mce event start <type> [force]` | Iniciar un evento; `force` omite horario y Amenaza |
 | `/mce event stop` | Detener el evento mundial actual |
 | `/mce event status` | Ver Director, objetivo y Amenaza |
@@ -414,6 +424,14 @@ No debe confundirse con un evento mundial. Se administra con `/mce trial event`.
 - Entrega fragmentos escalados por participantes, Corazones de Vida, experiencia y una manzana encantada.
 - Puede entregar un Totem de la Inmortalidad.
 - Otorga progreso de misiones, contrato semanal y Skill Tree.
+
+## Trial de la Fortaleza
+
+`/mce trial dungeon` inicia una prueba individual en una fortaleza modular generada en seis salones. Los primeros cinco tienen temas, guardianes y portones de combate propios; al limpiar cada oleada, el siguiente porton se abre y el jugador debe cruzar fisicamente al salon siguiente. El sexto contiene al Coloso del Velo, que reutiliza los ataques anunciados y las animaciones del jefe. Los enemigos tienen el contorno blanco y preparan sus ataques antes del impacto.
+
+La construccion se distribuye entre varios ticks del servidor para evitar pausas largas. La mazmorra ocupa una instancia separada por jugador dentro de la dimension configurada. Las oleadas y el Coloso usan el escalado compartido por dia y experiencia; desde el dia minimo tambien pueden recibir un mutador. Si el jugador cae, se desconecta o el servidor se reinicia, vuelve a una posicion segura sin perder vidas; abandonar no entrega la recompensa. Completarla registra una victoria personal de Trial y entrega Fragmentos de Horda configurables, con bonus si el Trial tenia mutador.
+
+El staff puede editar `dungeonTrial` desde `/mce config` o usar `/mce trial dungeon set` para guardar la dimension y las coordenadas base desde su ubicacion actual. El apartado permite ajustar activacion, preparacion, cantidad de enemigos, separacion de instancias, salud, dano y armadura del Coloso, y fragmentos por victoria.
 
 ## Director de eventos
 

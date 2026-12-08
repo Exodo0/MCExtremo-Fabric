@@ -38,15 +38,15 @@ public final class TrialArenaSafety {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (!source.isOf(DamageTypes.FALL) && !source.isOf(DamageTypes.OUT_OF_WORLD)) return true;
             if (entity instanceof ServerPlayerEntity player) {
-                return !mod.getReviveTrialManager().isInTrial(player.getUuid())
-                    && !mod.getEventTrialManager().isParticipant(player.getUuid());
+                return !mod.isTrialParticipant(player.getUuid());
             }
             return !entity.getCommandTags().contains("mcextremo_trial")
-                && !entity.getCommandTags().contains("mcextremo_event_trial");
+                && !entity.getCommandTags().contains("mcextremo_event_trial")
+                && !entity.getCommandTags().contains(com.egologic.mcextremo.trial.visual.TrialMobAppearance.DUNGEON_TRIAL_TAG);
         });
     }
 
     private static boolean participant(MCExtremo mod, java.util.UUID uuid) {
-        return mod.getReviveTrialManager().isInTrial(uuid) || mod.getEventTrialManager().isParticipant(uuid);
+        return mod.isTrialParticipant(uuid);
     }
 }

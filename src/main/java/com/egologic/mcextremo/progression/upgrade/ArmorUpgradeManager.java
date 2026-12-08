@@ -40,8 +40,7 @@ public final class ArmorUpgradeManager {
     public boolean canUpgrade(ServerPlayerEntity player) {
         return mod.isServerSessionReady(player.getServer()) && ModConfig.get().mejoras.activado
             && player.isAlive() && !player.isSpectator() && player.currentScreenHandler == player.playerScreenHandler
-            && !mod.getReviveTrialManager().isInTrial(player.getUuid())
-            && !mod.getEventTrialManager().isParticipant(player.getUuid());
+            && !mod.isTrialParticipant(player.getUuid());
     }
 
     public boolean isUpgradeable(ItemStack stack) {

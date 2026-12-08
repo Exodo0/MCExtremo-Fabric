@@ -35,7 +35,14 @@ final class ProgressionCommands {
             .then(literal("event").requires(source -> source.hasPermissionLevel(2))
                 .then(literal("start").executes(ctx -> actions.comandoEventStart(ctx.getSource())))
                 .then(literal("stop").executes(ctx -> actions.comandoEventStop(ctx.getSource())))
-                .then(literal("status").executes(ctx -> actions.comandoEventStatus(ctx.getSource())))));
+                .then(literal("status").executes(ctx -> actions.comandoEventStatus(ctx.getSource()))))
+            .then(literal("dungeon")
+                .executes(ctx -> actions.comandoDungeonStart(ctx.getSource()))
+                .then(literal("start").executes(ctx -> actions.comandoDungeonStart(ctx.getSource())))
+                .then(literal("leave").executes(ctx -> actions.comandoDungeonLeave(ctx.getSource())))
+                .then(literal("status").executes(ctx -> actions.comandoDungeonStatus(ctx.getSource())))
+                .then(literal("set").requires(source -> source.hasPermissionLevel(2))
+                    .executes(ctx -> actions.comandoDungeonSet(ctx.getSource())))));
         root.then(literal("revivearena").requires(source -> source.hasPermissionLevel(2))
             .then(literal("set").executes(ctx -> actions.comandoReviveArenaSet(ctx.getSource())))
             .then(literal("test").executes(ctx -> actions.comandoReviveArenaTest(ctx.getSource()))));
@@ -187,6 +194,41 @@ final class ProgressionCommands {
             return 0;
         }
         return mod.getReviveTrialManager().startVoluntaryTrial(player) ? 1 : 0;
+    }
+
+    int comandoDungeonStart(ServerCommandSource source) {
+        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores pueden iniciar el Trial de la Fortaleza."), false);
+            return 0;
+        }
+        return mod.getDungeonTrialManager().start(player) ? 1 : 0;
+    }
+
+    int comandoDungeonLeave(ServerCommandSource source) {
+        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores pueden salir del Trial de la Fortaleza."), false);
+            return 0;
+        }
+        return mod.getDungeonTrialManager().leave(player) ? 1 : 0;
+    }
+
+    int comandoDungeonStatus(ServerCommandSource source) {
+        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+            source.sendFeedback(() -> Text.literal("\u00A7eTrial de la Fortaleza: "
+                + (mod.getDungeonTrialManager().isOccupied() ? "ocupado" : "disponible")), false);
+            return 1;
+        }
+        source.sendFeedback(() -> Text.literal("\u00A7eTrial de la Fortaleza: \u00A7f"
+            + mod.getDungeonTrialManager().getStatus(player.getUuid())), false);
+        return 1;
+    }
+
+    int comandoDungeonSet(ServerCommandSource source) {
+        if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
+            source.sendFeedback(() -> Text.literal("\u00A7cSolo jugadores dentro del juego pueden ajustar la arena."), false);
+            return 0;
+        }
+        return mod.getDungeonTrialManager().setArena(player) ? 1 : 0;
     }
 
 }

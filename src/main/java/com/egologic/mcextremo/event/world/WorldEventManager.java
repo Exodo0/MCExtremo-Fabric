@@ -605,7 +605,7 @@ public class WorldEventManager {
         int radius = ModConfig.get().eventosMundo.radioEventoRegional;
         participants.removeIf(uuid -> {
             ServerPlayerEntity player = server.getPlayerManager().getPlayer(uuid);
-            return player == null || mod.getReviveTrialManager().isInTrial(uuid) || mod.getEventTrialManager().isParticipant(uuid);
+            return player == null || mod.isTrialParticipant(uuid);
         });
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (!isEligible(player)) continue;
@@ -773,8 +773,7 @@ public class WorldEventManager {
     private boolean isEligible(ServerPlayerEntity player) {
         return player.isAlive()
             && !player.isSpectator()
-            && !mod.getReviveTrialManager().isInTrial(player.getUuid())
-            && !mod.getEventTrialManager().isParticipant(player.getUuid());
+            && !mod.isTrialParticipant(player.getUuid());
     }
 
     private BlockPos findSpawn(ServerWorld world, BlockPos center, int radius) {

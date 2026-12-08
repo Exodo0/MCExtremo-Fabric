@@ -30,7 +30,8 @@ public final class ConfigMenuScreen extends Screen {
         Map.entry("zombies.construirBloques", "Zombies / Construccion"), Map.entry("zombies.horda", "Zombies / Hordas"),
         Map.entry("skillTree", "Arbol de habilidades"), Map.entry("corazones", "Corazones"),
         Map.entry("mejoras", "Mejoras de equipo"), Map.entry("reviveTrial", "Trial de resurreccion"),
-        Map.entry("eventTrial", "Event Trial"), Map.entry("trialDrops", "Recompensas del Trial"),
+        Map.entry("eventTrial", "Event Trial"), Map.entry("dungeonTrial", "Fortaleza del Velo"),
+        Map.entry("trialDrops", "Recompensas del Trial"),
         Map.entry("trialMutators", "Mutadores del Trial"), Map.entry("visuals", "Efectos visuales"),
         Map.entry("misionesDiarias", "Misiones diarias"), Map.entry("eventosMundo", "Eventos mundiales")
     );
@@ -49,7 +50,16 @@ public final class ConfigMenuScreen extends Screen {
         Map.entry("fragmentosJefe", "Fragmentos por jefe"), Map.entry("hudScale", "Escala del HUD"),
         Map.entry("hudOpacity", "Opacidad del HUD"), Map.entry("difficulty", "Dificultad del mundo"),
         Map.entry("keepInventory", "Conservar inventario"), Map.entry("doDaylightCycle", "Ciclo de dia"),
-        Map.entry("doWeatherCycle", "Ciclo del clima")
+        Map.entry("doWeatherCycle", "Ciclo del clima"),
+        Map.entry("world", "Dimension de la mazmorra"), Map.entry("x", "Coordenada X base"),
+        Map.entry("y", "Altura base del piso"), Map.entry("z", "Coordenada Z base"),
+        Map.entry("distanciaEntreMazmorras", "Separacion entre instancias"),
+        Map.entry("preparacionSegundos", "Preparacion antes de oleadas (s)"),
+        Map.entry("enemigosSalaIniciales", "Enemigos de la primera sala"),
+        Map.entry("fragmentosAlGanar", "Fragmentos por victoria"),
+        Map.entry("jefeVidaExtra", "Vida adicional del Coloso"),
+        Map.entry("jefeDanoExtra", "Dano adicional del Coloso"),
+        Map.entry("jefeArmaduraExtra", "Armadura adicional del Coloso")
     );
 
     private final LinkedHashMap<String, ConfigEntry> entries = new LinkedHashMap<>();

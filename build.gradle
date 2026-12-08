@@ -14,6 +14,14 @@ repositories {
     maven { url "https://maven.shedaniel.me/" }
     maven { url "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/" }
     maven { url "https://maven.blamejared.com/" }
+    maven {
+        name = 'Xander Maven'
+        url = 'https://maven.isxander.dev/releases'
+    }
+    maven {
+        name = 'Ladysnake Mods'
+        url = 'https://maven.ladysnake.org/releases'
+    }
 }
 
 loom {
@@ -40,6 +48,14 @@ dependencies {
     }
 
     modImplementation "software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
+
+    // Satin is a client-only shader API. Jar-in-Jar keeps it available to clients without
+    // adding a manual install step; Fabric skips the nested client mod on dedicated servers.
+    modImplementation "org.ladysnake:satin:${project.satin_version}"
+    include "org.ladysnake:satin:${project.satin_version}"
+
+    // YACL is only used for the local client-preferences screen and remains an optional client mod.
+    modClientImplementation "dev.isxander:yet-another-config-lib:${project.yacl_version}"
 }
 
 processResources {

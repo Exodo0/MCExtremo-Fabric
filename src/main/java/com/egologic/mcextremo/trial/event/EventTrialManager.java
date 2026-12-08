@@ -354,7 +354,7 @@ public class EventTrialManager {
         List<ServerPlayerEntity> players = new ArrayList<>();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (mod.getLivesManager().getVidas(player.getUuid()) <= 0) continue;
-            if (mod.getReviveTrialManager().isInTrial(player.getUuid())) continue;
+            if (mod.isTrialParticipant(player.getUuid())) continue;
             GameMode mode = player.interactionManager.getGameMode();
             if (mode == GameMode.SPECTATOR || mode == GameMode.CREATIVE) continue;
             players.add(player);
@@ -512,9 +512,7 @@ public class EventTrialManager {
             TrialMobAppearance.arrival(mob);
             TrialMutator.resolve(event.center, mod.getDataManager().getRealDay(), true).apply(mob);
             world.spawnEntity(mob);
-            if (mob instanceof ZombieEntity zombie) {
-                mod.getZombieManager().applyScaling(zombie, mod.getZombieManager().getDay(world));
-            }
+            mod.getZombieManager().applyTrialScaling(mob, mod.getDataManager().getRealDay());
             boostEventMobStats(mob, event.wave, false);
             targetNearestParticipant(mob);
             event.mobs.add(mob.getUuid());
@@ -698,6 +696,7 @@ public class EventTrialManager {
             boss.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 20 * 60 * 10, 1, false, true));
         }
         TrialMutator.resolve(event.center, mod.getDataManager().getRealDay(), true).apply(boss);
+        mod.getZombieManager().applyTrialScaling(boss, mod.getDataManager().getRealDay());
     }
 
     private void startVeilPhase(MinecraftServer server, ServerWorld world, EventTrial event, ZombieEntity boss) {

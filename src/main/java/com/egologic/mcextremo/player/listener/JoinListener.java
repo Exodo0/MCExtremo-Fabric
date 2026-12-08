@@ -41,6 +41,7 @@ public class JoinListener {
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             mod.getEventTrialManager().handleDisconnect(handler.getPlayer());
+            mod.getDungeonTrialManager().handleDisconnect(handler.getPlayer());
             mod.getReviveTrialManager().handleDisconnect(handler.getPlayer());
             mod.getScoreboardManager().removeScoreboard(handler.getPlayer());
             mod.getZombieHordeManager().removePlayer(handler.getPlayer());

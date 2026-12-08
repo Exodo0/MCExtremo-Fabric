@@ -27,5 +27,8 @@
     "fabric-api": "*",
     "cloth-config": "*",
     "geckolib": ">=4.4.4"
+  },
+  "recommends": {
+    "yet_another_config_lib_v3": "*"
   }
 }

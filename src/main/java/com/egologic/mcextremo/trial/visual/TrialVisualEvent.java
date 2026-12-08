@@ -7,5 +7,6 @@ public enum TrialVisualEvent {
     HORDE_START,
     BOSS_DEATH,
     TRIAL_COMPLETE,
-    TRIAL_FAILED
+    TRIAL_FAILED,
+    DUNGEON_ROOM
 }

@@ -24,6 +24,7 @@ import com.egologic.mcextremo.progression.skill.SkillTreeManager;
 import com.egologic.mcextremo.progression.skill.listener.SkillTreeListener;
 import com.egologic.mcextremo.progression.upgrade.ArmorUpgradeManager;
 import com.egologic.mcextremo.trial.event.EventTrialManager;
+import com.egologic.mcextremo.trial.dungeon.DungeonTrialManager;
 import com.egologic.mcextremo.trial.revive.ReviveTrialManager;
 import com.egologic.mcextremo.util.UpdateChecker;
 import com.egologic.mcextremo.zombie.ZombieHordeManager;
@@ -57,6 +58,7 @@ public class MCExtremo implements ModInitializer {
     private ArmorUpgradeManager armorUpgradeManager;
     private ReviveTrialManager reviveTrialManager;
     private EventTrialManager eventTrialManager;
+    private DungeonTrialManager dungeonTrialManager;
     private DailyMissionManager dailyMissionManager;
     private WorldEventManager worldEventManager;
     private SkillPassiveHandler skillPassiveHandler;
@@ -86,6 +88,7 @@ public class MCExtremo implements ModInitializer {
         armorUpgradeManager = new ArmorUpgradeManager(this);
         reviveTrialManager = new ReviveTrialManager(this);
         eventTrialManager = new EventTrialManager(this);
+        dungeonTrialManager = new DungeonTrialManager(this);
         dailyMissionManager = new DailyMissionManager(this);
         worldEventManager = new WorldEventManager(this);
         updateChecker = new UpdateChecker();
@@ -105,6 +108,7 @@ public class MCExtremo implements ModInitializer {
             livesManager.tick(server);
             reviveTrialManager.tick(server);
             eventTrialManager.tick(server);
+            dungeonTrialManager.tick(server);
             zombieManager.tick(server.getOverworld());
             pvpScheduler.tick(server);
             scoreboardManager.tick(server);
@@ -183,6 +187,7 @@ public class MCExtremo implements ModInitializer {
         serverSessionId++;
 
         eventTrialManager.endSession(server);
+        dungeonTrialManager.endSession(server);
         reviveTrialManager.endSession();
         zombieHordeManager.endSession();
         pvpScheduler.resetSession();
@@ -206,6 +211,7 @@ public class MCExtremo implements ModInitializer {
 
     private void resetTransientState(MinecraftServer server) {
         eventTrialManager.endSession(server);
+        dungeonTrialManager.endSession(server);
         reviveTrialManager.endSession();
         zombieHordeManager.endSession();
         pvpScheduler.resetSession();
@@ -237,9 +243,12 @@ public class MCExtremo implements ModInitializer {
                 && (attacker instanceof PlayerEntity || source instanceof net.minecraft.entity.projectile.ProjectileEntity)) {
                 return false;
             }
-            if (entity.getCommandTags().contains(EventTrialManager.MOB_TAG)
-                && ((attacker != null && attacker.getCommandTags().contains(EventTrialManager.MOB_TAG))
-                    || (source != null && source.getCommandTags().contains(EventTrialManager.MOB_TAG)))) {
+            boolean dungeonMob = entity.getCommandTags().contains(com.egologic.mcextremo.trial.visual.TrialMobAppearance.DUNGEON_TRIAL_TAG);
+            if ((entity.getCommandTags().contains(EventTrialManager.MOB_TAG) || dungeonMob)
+                && ((attacker != null && (attacker.getCommandTags().contains(EventTrialManager.MOB_TAG)
+                    || attacker.getCommandTags().contains(com.egologic.mcextremo.trial.visual.TrialMobAppearance.DUNGEON_TRIAL_TAG)))
+                    || (source != null && (source.getCommandTags().contains(EventTrialManager.MOB_TAG)
+                    || source.getCommandTags().contains(com.egologic.mcextremo.trial.visual.TrialMobAppearance.DUNGEON_TRIAL_TAG))))) {
                 return false;
             }
             if (entity instanceof ServerPlayerEntity victim) {
@@ -267,6 +276,12 @@ public class MCExtremo implements ModInitializer {
     public ArmorUpgradeManager getArmorUpgradeManager() { return armorUpgradeManager; }
     public ReviveTrialManager getReviveTrialManager() { return reviveTrialManager; }
     public EventTrialManager getEventTrialManager() { return eventTrialManager; }
+    public DungeonTrialManager getDungeonTrialManager() { return dungeonTrialManager; }
+    public boolean isTrialParticipant(java.util.UUID uuid) {
+        return (reviveTrialManager != null && reviveTrialManager.isInTrial(uuid))
+            || (eventTrialManager != null && eventTrialManager.isParticipant(uuid))
+            || (dungeonTrialManager != null && dungeonTrialManager.isInTrial(uuid));
+    }
     public DailyMissionManager getDailyMissionManager() { return dailyMissionManager; }
     public WorldEventManager getWorldEventManager() { return worldEventManager; }
     public SkillPassiveHandler getSkillPassiveHandler() { return skillPassiveHandler; }

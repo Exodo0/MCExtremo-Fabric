@@ -82,8 +82,7 @@ public class ZombieHordeManager {
 
     public void onZombieSeePlayer(ZombieEntity zombie, ServerPlayerEntity player) {
         if (!config().activado) return;
-        if (mod.getReviveTrialManager().isInTrial(player.getUuid())) return;
-        if (mod.getEventTrialManager().isParticipant(player.getUuid())) return;
+        if (mod.isTrialParticipant(player.getUuid())) return;
         if (activeHordes.containsKey(player.getUuid())) return;
 
         Integer cooldown = hordeCooldowns.get(player.getUuid());
@@ -154,7 +153,7 @@ public class ZombieHordeManager {
 
     public void forceStartHorde(ServerPlayerEntity player, double sizeMultiplier) {
         if (!config().activado || activeHordes.containsKey(player.getUuid())) return;
-        if (mod.getReviveTrialManager().isInTrial(player.getUuid()) || mod.getEventTrialManager().isParticipant(player.getUuid())) return;
+        if (mod.isTrialParticipant(player.getUuid())) return;
         if (!(player.getWorld() instanceof ServerWorld world)) return;
         int availableSlots = Math.max(0, config().maxGlobal - countActiveHordeZombies());
         if (availableSlots <= 0) return;

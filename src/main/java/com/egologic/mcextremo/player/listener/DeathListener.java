@@ -17,6 +17,10 @@ public class DeathListener {
             if (mod.getEventTrialManager().handleDeath(player)) {
                 return false;
             }
+            if (mod.getDungeonTrialManager().isInTrial(player.getUuid())) {
+                mod.getDungeonTrialManager().handleDeath(player);
+                return false;
+            }
             if (mod.getReviveTrialManager().isInTrial(player.getUuid())) {
                 mod.getReviveTrialManager().failTrial(player);
                 return false;

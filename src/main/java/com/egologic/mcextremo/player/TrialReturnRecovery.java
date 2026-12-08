@@ -3,6 +3,7 @@ package com.egologic.mcextremo.player;
 import com.egologic.mcextremo.MCExtremo;
 import com.egologic.mcextremo.config.ModConfig;
 import com.egologic.mcextremo.network.TrialCinematicNetworking;
+import com.egologic.mcextremo.trial.dungeon.DungeonTrialManager;
 import com.egologic.mcextremo.trial.event.EventTrialManager;
 import com.egologic.mcextremo.trial.revive.ReviveTrialManager;
 import com.egologic.mcextremo.util.TextUtil;
@@ -16,12 +17,16 @@ public final class TrialReturnRecovery {
     public static boolean recoverPosition(MCExtremo mod, ServerPlayerEntity player) {
         String state = mod.getDataManager().getTrialState(player.getUuid());
         boolean interrupted = EventTrialManager.STATE_EVENT_TRIAL.equals(state)
+            || DungeonTrialManager.STATE_DUNGEON_TRIAL.equals(state)
             || ReviveTrialManager.STATE_VOLUNTARY_TRIAL.equals(state)
             || ReviveTrialManager.STATE_TRIAL.equals(state) || ReviveTrialManager.STATE_RETRY.equals(state);
         if (!mod.getDataManager().needsTrialReturn(player.getUuid()) && !interrupted && !isLegacyVoidPosition(player)) return false;
         // Preserve the marker until a safe position has actually been written to playerdata.
         mod.getDataManager().markTrialReturn(player.getUuid());
         SafePlayerReturn.teleportToSpawn(player);
+        if (DungeonTrialManager.STATE_DUNGEON_TRIAL.equals(state)) {
+            mod.getDataManager().setTrialState(player.getUuid(), ReviveTrialManager.STATE_ALIVE);
+        }
         TrialCinematicNetworking.sendStop(player);
         player.sendMessage(TextUtil.literal("&eSe recupero tu posicion fuera de la arena del Trial."), false);
         return true;
@@ -29,7 +34,7 @@ public final class TrialReturnRecovery {
 
     public static void completeReturn(MCExtremo mod, ServerPlayerEntity player) {
         if (!mod.getDataManager().needsTrialReturn(player.getUuid())) return;
-        if (mod.getReviveTrialManager().isInTrial(player.getUuid()) || mod.getEventTrialManager().isParticipant(player.getUuid())) return;
+        if (mod.isTrialParticipant(player.getUuid())) return;
         var slots = mod.getDataManager().loadTrialInventory(player.getUuid(), player.getInventory().size());
         if (slots != null) {
             for (int i = 0; i < player.getInventory().size(); i++) player.getInventory().setStack(i, slots.get(i).copy());

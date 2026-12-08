@@ -21,6 +21,7 @@ import net.minecraft.text.Text;
 public final class TrialMobAppearance {
     public static final String REVIVE_TRIAL_TAG = "mcextremo_trial";
     public static final String EVENT_TRIAL_TAG = "mcextremo_event_trial";
+    public static final String DUNGEON_TRIAL_TAG = "mcextremo_dungeon_trial";
     public static final String ELITE_TAG = "mcextremo_trial_elite";
     public static final String BOSS_TAG = "mcextremo_trial_boss";
 
