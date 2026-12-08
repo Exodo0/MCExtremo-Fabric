@@ -1,7 +1,7 @@
 package com.egologic.mcextremo.client;
 
 import com.egologic.mcextremo.network.TrialCinematicNetworking;
-import com.egologic.mcextremo.visual.TrialVisualEvent;
+import com.egologic.mcextremo.trial.visual.TrialVisualEvent;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.util.math.Vec3d;
 

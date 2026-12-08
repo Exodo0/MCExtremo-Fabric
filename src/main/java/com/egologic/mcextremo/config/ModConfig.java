@@ -5,14 +5,32 @@ import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 @me.shedaniel.autoconfig.annotation.Config(name = "mcextremo")
 public class ModConfig implements ConfigData {
 
+    public enum ConfigChangeStatus {
+        APPLIED,
+        INVALID_PATH,
+        INVALID_VALUE,
+        SAVE_FAILED
+    }
+
+    public record ConfigChangeResult(ConfigChangeStatus status) {
+        public boolean applied() {
+            return status == ConfigChangeStatus.APPLIED;
+        }
+    }
+
     public Vidas vidas = new Vidas();
     public Baneo baneo = new Baneo();
+    public DificultadProgresiva dificultad = new DificultadProgresiva();
     public Mensajes mensajes = new Mensajes();
     public PvPProgramado pvpProgramado = new PvPProgramado();
     public Hardcore hardcore = new Hardcore();
@@ -23,6 +41,7 @@ public class ModConfig implements ConfigData {
     public Mejoras mejoras = new Mejoras();
     public ReviveTrial reviveTrial = new ReviveTrial();
     public EventTrial eventTrial = new EventTrial();
+    public TrialDrops trialDrops = new TrialDrops();
     public TrialMutators trialMutators = new TrialMutators();
     public Visuals visuals = new Visuals();
     public MisionesDiarias misionesDiarias = new MisionesDiarias();
@@ -36,6 +55,23 @@ public class ModConfig implements ConfigData {
     public static class Baneo {
         public boolean activado = true;
         public String mensaje = "&cHas perdido tus vidas y has sido expulsado del servidor.\n&7Pide a un admin que te revivan con /mce revive <tu_nombre>";
+    }
+
+    /** Shared day and player-level progression for hostile pressure. */
+    public static class DificultadProgresiva {
+        public boolean activada = true;
+        /** MCExtremo world day (zero-based) on which the first day-based level begins. */
+        public int diaInicio = 4;
+        public int diasPorNivel = 16;
+        /** Highest online survival/adventure player's level advances progression by one level per this many XP levels. */
+        public int nivelesXpPorNivel = 30;
+        public int aporteXpMaximo = 3;
+        public int nivelMaximo = 6;
+        public double vidaPorNivel = 0.10;
+        public double danoPorNivel = 0.08;
+        public double velocidadPorNivel = 0.005;
+        public double alcancePorNivel = 2.0;
+        public double armaduraPorNivel = 0.5;
     }
 
     public static class Mensajes {
@@ -66,6 +102,8 @@ public class ModConfig implements ConfigData {
     public static class Scoreboard {
         public boolean activado = true;
         public String titulo = "&c&lMCExtremo";
+        public float hudScale = 1.0f;
+        public float hudOpacity = 0.94f;
         public String lineaSeparador = "&7&m                           ";
     }
 
@@ -179,6 +217,10 @@ public class ModConfig implements ConfigData {
     public static class Mejoras {
         public boolean activado = true;
         public int materialesPorNivel = 4;
+        public int multiplicadorAvanzada = 3;
+        public int multiplicadorMaxima = 6;
+        public int diaMejoraAvanzada = 7;
+        public int diaMejoraMaxima = 14;
         public int nivelMaxProteccion = 4;
         public int nivelMaxIrrompibilidad = 3;
         public int nivelMaxFilo = 5;
@@ -244,6 +286,18 @@ public class ModConfig implements ConfigData {
         public int fragmentosBonus = 3;
     }
 
+    public static class TrialDrops {
+        public boolean activados = true;
+        public double probabilidadMob = 0.15;
+        public double probabilidadElite = 0.50;
+        public double probabilidadJefe = 1.0;
+        public int fragmentosMobMin = 1;
+        public int fragmentosMobMax = 1;
+        public int fragmentosEliteMin = 1;
+        public int fragmentosEliteMax = 2;
+        public int fragmentosJefe = 8;
+    }
+
     public static class Visuals {
         public boolean enableBossIntroAnimations = true;
         public boolean enableTrialScreenEffects = true;
@@ -264,6 +318,7 @@ public class ModConfig implements ConfigData {
 
     public static class EventosMundo {
         public boolean activado = true;
+        public int diaMinimoAutomatico = 7;
         public int cooldownEntreEventosMinutos = 90;
         public int checkCadaMinutos = 20;
         public int cuentaRegresivaMinutos = 5;
@@ -304,13 +359,38 @@ public class ModConfig implements ConfigData {
     }
 
     public static void reload() {
-        instance = AutoConfig.getConfigHolder(ModConfig.class).getConfig();
-        validate();
+        ModConfig previous = instance;
+        try {
+            var holder = AutoConfig.getConfigHolder(ModConfig.class);
+            holder.load();
+            ModConfig loaded = holder.getConfig();
+            if (loaded == null) throw new IllegalStateException("AutoConfig devolvio una configuracion nula");
+            instance = loaded;
+            validate();
+        } catch (RuntimeException e) {
+            instance = previous;
+            com.egologic.mcextremo.MCExtremo.LOGGER.error("No se pudo validar la configuracion; se conserva la configuracion activa.", e);
+            throw e;
+        }
     }
 
     public static void validate() {
         ModConfig config = get();
+        ensureSections(config);
         config.vidas.defaultLives = Math.max(1, config.vidas.defaultLives);
+        config.dificultad.diaInicio = clamp(config.dificultad.diaInicio, 0, 36500);
+        config.dificultad.diasPorNivel = clamp(config.dificultad.diasPorNivel, 1, 3650);
+        config.dificultad.nivelesXpPorNivel = clamp(config.dificultad.nivelesXpPorNivel, 1, 1000);
+        config.dificultad.aporteXpMaximo = clamp(config.dificultad.aporteXpMaximo, 0, 6);
+        config.dificultad.nivelMaximo = clamp(config.dificultad.nivelMaximo, 0, 6);
+        config.dificultad.aporteXpMaximo = Math.min(config.dificultad.aporteXpMaximo, config.dificultad.nivelMaximo);
+        config.dificultad.vidaPorNivel = finiteClamp(config.dificultad.vidaPorNivel, 0.0, 1.0, 0.10);
+        config.dificultad.danoPorNivel = finiteClamp(config.dificultad.danoPorNivel, 0.0, 1.0, 0.08);
+        config.dificultad.velocidadPorNivel = finiteClamp(config.dificultad.velocidadPorNivel, 0.0, 0.05, 0.005);
+        config.dificultad.alcancePorNivel = finiteClamp(config.dificultad.alcancePorNivel, 0.0, 16.0, 2.0);
+        config.dificultad.armaduraPorNivel = finiteClamp(config.dificultad.armaduraPorNivel, 0.0, 4.0, 0.5);
+        config.scoreboard.hudScale = Float.isFinite(config.scoreboard.hudScale) ? Math.max(.6f, Math.min(1.5f, config.scoreboard.hudScale)) : 1f;
+        config.scoreboard.hudOpacity = Float.isFinite(config.scoreboard.hudOpacity) ? Math.max(.65f, Math.min(1f, config.scoreboard.hudOpacity)) : .94f;
 
         config.pvpProgramado.minutosPvp = Math.max(1, config.pvpProgramado.minutosPvp);
         config.pvpProgramado.minutosNoPvp = Math.max(1, config.pvpProgramado.minutosNoPvp);
@@ -352,6 +432,14 @@ public class ModConfig implements ConfigData {
         config.skillTree.respecCooldownMinutes = clamp(config.skillTree.respecCooldownMinutes, 0, 1440);
         config.trialMutators.diaMinimo = Math.max(0, config.trialMutators.diaMinimo);
         config.trialMutators.fragmentosBonus = clamp(config.trialMutators.fragmentosBonus, 0, 32);
+        config.trialDrops.probabilidadMob = finiteClamp(config.trialDrops.probabilidadMob, 0.0, 1.0, 0.15);
+        config.trialDrops.probabilidadElite = finiteClamp(config.trialDrops.probabilidadElite, 0.0, 1.0, 0.50);
+        config.trialDrops.probabilidadJefe = finiteClamp(config.trialDrops.probabilidadJefe, 0.0, 1.0, 1.0);
+        config.trialDrops.fragmentosMobMin = clamp(config.trialDrops.fragmentosMobMin, 1, 16);
+        config.trialDrops.fragmentosMobMax = clamp(config.trialDrops.fragmentosMobMax, config.trialDrops.fragmentosMobMin, 32);
+        config.trialDrops.fragmentosEliteMin = clamp(config.trialDrops.fragmentosEliteMin, 1, 32);
+        config.trialDrops.fragmentosEliteMax = clamp(config.trialDrops.fragmentosEliteMax, config.trialDrops.fragmentosEliteMin, 64);
+        config.trialDrops.fragmentosJefe = clamp(config.trialDrops.fragmentosJefe, 0, 64);
         config.misionesDiarias.misionesPorDia = clamp(config.misionesDiarias.misionesPorDia, 1, 6);
         config.eventosMundo.cooldownEntreEventosMinutos = clamp(config.eventosMundo.cooldownEntreEventosMinutos, 5, 1440);
         config.eventosMundo.checkCadaMinutos = clamp(config.eventosMundo.checkCadaMinutos, 1, 120);
@@ -364,6 +452,7 @@ public class ModConfig implements ConfigData {
         config.eventosMundo.maxParticipantesEscalado = clamp(config.eventosMundo.maxParticipantesEscalado, 1, 12);
         config.eventosMundo.maxMobsRegional = clamp(config.eventosMundo.maxMobsRegional, 12, 120);
         config.eventosMundo.maxMobsGlobal = clamp(config.eventosMundo.maxMobsGlobal, 20, 160);
+        config.eventosMundo.diaMinimoAutomatico = clamp(config.eventosMundo.diaMinimoAutomatico, 0, 36500);
         if (isSame(horda.corazonChanceMini, 0.02)) horda.corazonChanceMini = 0.08;
         if (isSame(horda.corazonChanceHorda, 0.05)) horda.corazonChanceHorda = 0.14;
         if (isSame(horda.corazonChanceGrande, 0.10)) horda.corazonChanceGrande = 0.24;
@@ -379,6 +468,10 @@ public class ModConfig implements ConfigData {
         config.corazones.maxCorazonesPorJugador = clamp(config.corazones.maxCorazonesPorJugador, 0, 50);
 
         config.mejoras.materialesPorNivel = clamp(config.mejoras.materialesPorNivel, 1, 64);
+        config.mejoras.multiplicadorAvanzada = clamp(config.mejoras.multiplicadorAvanzada, 2, 8);
+        config.mejoras.multiplicadorMaxima = clamp(config.mejoras.multiplicadorMaxima, config.mejoras.multiplicadorAvanzada + 1, 12);
+        config.mejoras.diaMejoraAvanzada = clamp(config.mejoras.diaMejoraAvanzada, 0, 1000);
+        config.mejoras.diaMejoraMaxima = clamp(config.mejoras.diaMejoraMaxima, config.mejoras.diaMejoraAvanzada, 1000);
         config.mejoras.nivelMaxProteccion = clamp(config.mejoras.nivelMaxProteccion, 1, 10);
         config.mejoras.nivelMaxIrrompibilidad = clamp(config.mejoras.nivelMaxIrrompibilidad, 1, 10);
         config.mejoras.nivelMaxFilo = clamp(config.mejoras.nivelMaxFilo, 1, 10);
@@ -441,9 +534,36 @@ public class ModConfig implements ConfigData {
         config.visuals.bossDeathDurationTicks = clamp(config.visuals.bossDeathDurationTicks, 20, 160);
         config.visuals.maxVisualParticlesPerTick = clamp(config.visuals.maxVisualParticlesPerTick, 10, 200);
         config.misionesDiarias.misionesPorDia = clamp(config.misionesDiarias.misionesPorDia, 1, 5);
-        config.eventosMundo.cooldownEntreEventosMinutos = clamp(config.eventosMundo.cooldownEntreEventosMinutos, 5, 360);
+        config.eventosMundo.cooldownEntreEventosMinutos = clamp(config.eventosMundo.cooldownEntreEventosMinutos, 5, 1440);
         config.eventosMundo.checkCadaMinutos = clamp(config.eventosMundo.checkCadaMinutos, 1, 120);
         config.eventosMundo.probabilidadEvento = (float) clampDouble(config.eventosMundo.probabilidadEvento, 0.0, 1.0);
+    }
+
+    private static void ensureSections(ModConfig config) {
+        if (config.vidas == null) config.vidas = new Vidas();
+        if (config.baneo == null) config.baneo = new Baneo();
+        if (config.dificultad == null) config.dificultad = new DificultadProgresiva();
+        if (config.mensajes == null) config.mensajes = new Mensajes();
+        if (config.pvpProgramado == null) config.pvpProgramado = new PvPProgramado();
+        if (config.hardcore == null) config.hardcore = new Hardcore();
+        if (config.scoreboard == null) config.scoreboard = new Scoreboard();
+        if (config.zombies == null) config.zombies = new Zombies();
+        if (config.skillTree == null) config.skillTree = new SkillTree();
+        if (config.corazones == null) config.corazones = new Corazones();
+        if (config.mejoras == null) config.mejoras = new Mejoras();
+        if (config.reviveTrial == null) config.reviveTrial = new ReviveTrial();
+        if (config.eventTrial == null) config.eventTrial = new EventTrial();
+        if (config.trialDrops == null) config.trialDrops = new TrialDrops();
+        if (config.trialMutators == null) config.trialMutators = new TrialMutators();
+        if (config.visuals == null) config.visuals = new Visuals();
+        if (config.misionesDiarias == null) config.misionesDiarias = new MisionesDiarias();
+        if (config.eventosMundo == null) config.eventosMundo = new EventosMundo();
+
+        if (config.zombies.inteligencia == null) config.zombies.inteligencia = new Zombies.Inteligencia();
+        if (config.zombies.agresividad == null) config.zombies.agresividad = new Zombies.Agresividad();
+        if (config.zombies.romperBloques == null) config.zombies.romperBloques = new Zombies.RomperBloques();
+        if (config.zombies.construirBloques == null) config.zombies.construirBloques = new Zombies.ConstruirBloques();
+        if (config.zombies.horda == null) config.zombies.horda = new Zombies.Horda();
     }
 
     private static int clamp(int value, int min, int max) {
@@ -454,37 +574,82 @@ public class ModConfig implements ConfigData {
         return Math.max(min, Math.min(max, value));
     }
 
+    private static double finiteClamp(double value, double min, double max, double fallback) {
+        return Double.isFinite(value) ? clampDouble(value, min, max) : fallback;
+    }
+
     private static boolean isSame(double value, double expected) {
         return Math.abs(value - expected) < 0.0001;
     }
 
     public static Map<String, String> getAllConfig() {
         Map<String, String> result = new LinkedHashMap<>();
-        flattenObject("", get(), result);
+        flattenObject("", get(), result, Collections.newSetFromMap(new IdentityHashMap<>()));
         return result;
     }
 
-    private static void flattenObject(String prefix, Object obj, Map<String, String> result) {
-        for (Field field : obj.getClass().getDeclaredFields()) {
-            try {
-                field.setAccessible(true);
-                Object value = field.get(obj);
-                String key = prefix.isEmpty() ? field.getName() : prefix + "." + field.getName();
-                if (value == null || isPrimitiveOrString(value)) {
-                    result.put(key, String.valueOf(value));
-                } else if (isConfigClass(value)) {
-                    flattenObject(key, value, result);
+    private static void flattenObject(String prefix, Object obj, Map<String, String> result, Set<Object> ancestors) {
+        if (obj == null || !ancestors.add(obj)) return;
+        try {
+            for (Field field : obj.getClass().getDeclaredFields()) {
+                // The static instance points back to the root; it is not a setting.
+                if (!isEditableConfigField(field)) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(obj);
+                    String key = prefix.isEmpty() ? field.getName() : prefix + "." + field.getName();
+                    if (value == null || isPrimitiveOrString(value)) {
+                        result.put(key, String.valueOf(value));
+                    } else if (isConfigClass(value)) {
+                        flattenObject(key, value, result, ancestors);
+                    }
+                } catch (IllegalAccessException e) {
+                    com.egologic.mcextremo.MCExtremo.LOGGER.warn("No se pudo leer el campo de configuracion " + field.getName(), e);
                 }
-            } catch (IllegalAccessException ignored) {}
+            }
+        } finally {
+            ancestors.remove(obj);
         }
     }
 
     public static String getConfigValue(String path) {
-        String[] parts = path.split("\\.");
+        if (path == null || path.isBlank()) return null;
+        String[] parts = path.split("\\.", -1);
         Object current = get();
         for (String part : parts) {
+            if (part.isBlank() || !isConfigClass(current)) return null;
             Field field = findField(current.getClass(), part);
             if (field == null) return null;
+            try {
+                field.setAccessible(true);
+                current = field.get(current);
+            } catch (IllegalAccessException e) {
+                com.egologic.mcextremo.MCExtremo.LOGGER.warn("No se pudo leer la ruta de configuracion " + path, e);
+                return null;
+            }
+        }
+        return current != null && isPrimitiveOrString(current) ? String.valueOf(current) : null;
+    }
+
+    /** Returns a stable editor type name for a flattened config path. */
+    public static String getConfigValueType(String path) {
+        if (path == null || path.isBlank()) return null;
+        String[] parts = path.split("\\.", -1);
+        Object current = get();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].isBlank() || !isConfigClass(current)) return null;
+            Field field = findField(current.getClass(), parts[i]);
+            if (field == null) return null;
+            if (i == parts.length - 1) {
+                Class<?> type = field.getType();
+                if (type == boolean.class || type == Boolean.class) return "boolean";
+                if (type == int.class || type == Integer.class) return "int";
+                if (type == long.class || type == Long.class) return "long";
+                if (type == float.class || type == Float.class) return "float";
+                if (type == double.class || type == Double.class) return "double";
+                if (type == String.class) return "string";
+                return null;
+            }
             try {
                 field.setAccessible(true);
                 current = field.get(current);
@@ -492,54 +657,91 @@ public class ModConfig implements ConfigData {
                 return null;
             }
         }
-        return current != null ? String.valueOf(current) : null;
+        return null;
     }
 
-    public static boolean setConfigValue(String path, String value) {
-        String[] parts = path.split("\\.");
+    public static ConfigChangeResult setConfigValue(String path, String value) {
+        if (path == null || path.isBlank() || value == null) {
+            return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
+        }
+        String[] parts = path.split("\\.", -1);
+        for (String part : parts) {
+            if (part.isBlank()) return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
+        }
         Object current = get();
         for (int i = 0; i < parts.length - 1; i++) {
+            if (current == null || !isConfigClass(current)) {
+                return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
+            }
             Field field = findField(current.getClass(), parts[i]);
-            if (field == null) return false;
+            if (field == null) return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
             try {
                 field.setAccessible(true);
                 current = field.get(current);
             } catch (IllegalAccessException e) {
-                return false;
+                return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
             }
+        }
+        if (current == null || !isConfigClass(current)) {
+            return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
         }
         Field field = findField(current.getClass(), parts[parts.length - 1]);
-        if (field == null) return false;
+        if (field == null || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) {
+            return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
+        }
+
+        Object parsedValue;
         try {
             field.setAccessible(true);
-            Class<?> type = field.getType();
-            if (type == boolean.class || type == Boolean.class) {
-                field.set(current, Boolean.parseBoolean(value));
-            } else if (type == int.class || type == Integer.class) {
-                field.set(current, Integer.parseInt(value));
-            } else if (type == double.class || type == Double.class) {
-                field.set(current, Double.parseDouble(value));
-            } else if (type == float.class || type == Float.class) {
-                field.set(current, Float.parseFloat(value));
-            } else if (type == long.class || type == Long.class) {
-                field.set(current, Long.parseLong(value));
-            } else if (type == String.class) {
-                field.set(current, value);
-            } else {
-                return false;
-            }
+            parsedValue = parseConfigValue(field.getType(), value);
+        } catch (IllegalArgumentException e) {
+            return new ConfigChangeResult(ConfigChangeStatus.INVALID_VALUE);
+        }
+
+        Object previousValue;
+        try {
+            previousValue = field.get(current);
+        } catch (IllegalAccessException e) {
+            return new ConfigChangeResult(ConfigChangeStatus.INVALID_PATH);
+        }
+
+        try {
+            field.set(current, parsedValue);
             validate();
             AutoConfig.getConfigHolder(ModConfig.class).save();
-            return true;
+            return new ConfigChangeResult(ConfigChangeStatus.APPLIED);
         } catch (Exception e) {
-            return false;
+            try {
+                field.set(current, previousValue);
+                validate();
+            } catch (Exception rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            com.egologic.mcextremo.MCExtremo.LOGGER.error("No se pudo aplicar la configuracion " + path, e);
+            return new ConfigChangeResult(ConfigChangeStatus.SAVE_FAILED);
         }
+    }
+
+    private static Object parseConfigValue(Class<?> type, String value) {
+        String trimmed = value.trim();
+        if (type == boolean.class || type == Boolean.class) {
+            if ("true".equalsIgnoreCase(trimmed)) return true;
+            if ("false".equalsIgnoreCase(trimmed)) return false;
+            throw new IllegalArgumentException("Valor booleano invalido");
+        }
+        if (type == int.class || type == Integer.class) return Integer.parseInt(trimmed);
+        if (type == double.class || type == Double.class) return Double.parseDouble(trimmed);
+        if (type == float.class || type == Float.class) return Float.parseFloat(trimmed);
+        if (type == long.class || type == Long.class) return Long.parseLong(trimmed);
+        if (type == String.class) return value;
+        throw new IllegalArgumentException("Tipo de configuracion no editable");
     }
 
     private static Field findField(Class<?> clazz, String name) {
         while (clazz != null && clazz != Object.class) {
             try {
-                return clazz.getDeclaredField(name);
+                Field field = clazz.getDeclaredField(name);
+                return isEditableConfigField(field) ? field : null;
             } catch (NoSuchFieldException e) {
                 clazz = clazz.getSuperclass();
             }
@@ -547,11 +749,19 @@ public class ModConfig implements ConfigData {
         return null;
     }
 
+    private static boolean isEditableConfigField(Field field) {
+        int modifiers = field.getModifiers();
+        return Modifier.isPublic(modifiers) && !Modifier.isStatic(modifiers)
+            && !Modifier.isFinal(modifiers) && !field.isSynthetic();
+    }
+
     private static boolean isPrimitiveOrString(Object obj) {
         return obj instanceof String || obj instanceof Number || obj instanceof Boolean;
     }
 
     private static boolean isConfigClass(Object obj) {
+        if (obj instanceof ModConfig) return true;
+        if (obj == null) return false;
         String name = obj.getClass().getName();
         return name.contains("ModConfig$");
     }

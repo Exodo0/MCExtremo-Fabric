@@ -1,10 +1,10 @@
 package com.egologic.mcextremo.network;
 
 import com.egologic.mcextremo.MCExtremo;
-import com.egologic.mcextremo.manager.DailyMission;
-import com.egologic.mcextremo.manager.DataManager;
-import com.egologic.mcextremo.manager.WeeklyContract;
-import com.egologic.mcextremo.skilltree.Skill;
+import com.egologic.mcextremo.progression.mission.DailyMission;
+import com.egologic.mcextremo.data.DataManager;
+import com.egologic.mcextremo.progression.mission.WeeklyContract;
+import com.egologic.mcextremo.progression.skill.Skill;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;
@@ -18,13 +18,12 @@ public final class JournalNetworking {
     private JournalNetworking() {
     }
 
-    public static void registerServer() {
+    public static void registerServer(MCExtremo mod) {
         ServerPlayNetworking.registerGlobalReceiver(OPEN_REQUEST, (server, player, handler, buf, responseSender) ->
-            server.execute(() -> send(player)));
+            server.execute(() -> send(player, mod)));
     }
 
-    public static boolean send(ServerPlayerEntity player) {
-        MCExtremo mod = MCExtremo.getInstance();
+    public static boolean send(ServerPlayerEntity player, MCExtremo mod) {
         if (mod == null || !mod.isServerSessionReady(player.getServer()) || !ServerPlayNetworking.canSend(player, OPEN_JOURNAL)) return false;
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(1);

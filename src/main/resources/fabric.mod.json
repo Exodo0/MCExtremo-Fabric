@@ -14,7 +14,11 @@
     "client": ["com.egologic.mcextremo.client.MCExtremoClient"]
   },
   "mixins": [
-    "mcextremo.mixins.json"
+    "mcextremo.mixins.json",
+    {
+      "config": "mcextremo.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=0.15.9",

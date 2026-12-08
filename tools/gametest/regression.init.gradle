@@ -1,0 +1,24 @@
+allprojects {
+    afterEvaluate {
+        def regressionRoot = project.file('tools/gametest')
+        def compileRegression = tasks.register('compileRegression', JavaCompile) {
+            source = project.fileTree("${regressionRoot}/src") { include '**/*.java' }
+            classpath = sourceSets.main.compileClasspath + sourceSets.main.output
+            destinationDirectory = project.file('build/regression/classes')
+            options.release = 17
+            dependsOn tasks.named('classes')
+        }
+        def regressionJar = tasks.register('regressionJar', Jar) {
+            archiveFileName = 'regression.jar'
+            destinationDirectory = project.file('build/regression')
+            from project.file('build/regression/classes')
+            from project.file("${regressionRoot}/resources")
+            dependsOn compileRegression
+        }
+        loom.runs.server.vmArg "-Dfabric.addMods=${project.file('build/regression/regression.jar').absolutePath}"
+        loom.runs.server.vmArg '-Dfabric-api.gametest'
+        loom.runs.server.vmArg "-Dfabric-api.gametest.report-file=${project.file('build/regression/results.xml').absolutePath}"
+        loom.runs.server.runDir project.file('build/regression/run').absolutePath
+        tasks.named('runServer') { dependsOn regressionJar }
+    }
+}

@@ -44,8 +44,8 @@ dependencies {
 
 processResources {
     inputs.property "version", project.version
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
+    filesMatching(["fabric.mod.json", "mcextremo.client.mixins.json"]) {
+        expand "version": project.version, "minecraft_version": project.minecraft_version
     }
 }
 

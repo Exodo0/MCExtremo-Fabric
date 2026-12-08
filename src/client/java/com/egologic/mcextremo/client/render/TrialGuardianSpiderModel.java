@@ -1,7 +1,7 @@
 package com.egologic.mcextremo.client.render;
 
 import com.egologic.mcextremo.MCExtremo;
-import com.egologic.mcextremo.entity.boss.TrialGuardianSpiderEntity;
+import com.egologic.mcextremo.content.entity.boss.TrialGuardianSpiderEntity;
 import net.minecraft.util.Identifier;
 import software.bernie.geckolib.model.GeoModel;
 

@@ -1,6 +1,6 @@
 # MCExtremo Fabric
 
-Guia oficial de MCExtremo `v1.2.3` para Minecraft `1.20.4`.
+Guia oficial de MCExtremo `v2.7.0` para Minecraft `1.20.4`.
 
 MCExtremo transforma Survival en una experiencia cooperativa de dificultad progresiva: vidas limitadas, zombies inteligentes, hordas, eventos mundiales, Trials, jefes animados, misiones y un arbol de especializaciones persistente.
 
@@ -9,6 +9,7 @@ MCExtremo transforma Survival en una experiencia cooperativa de dificultad progr
 - [Requisitos](#requisitos)
 - [Instalacion](#instalacion)
 - [Primeros pasos](#primeros-pasos)
+- [Arquitectura](#arquitectura)
 - [Controles](#controles)
 - [Comandos](#comandos)
 - [Sistema de vidas](#sistema-de-vidas)
@@ -43,6 +44,28 @@ El mod debe estar instalado en ambos lados:
 - SinglePlayer: compatible; el servidor integrado ejecuta toda la logica autoritativa.
 - LAN: el host integrado funciona localmente y los invitados deben instalar exactamente la misma version.
 
+## Arquitectura
+
+La guia de [interfaces, criaturas y estructuras](docs/VISUALS.md) explica el estilo visual, las plantillas NBT editables y su validacion.
+
+MCExtremo se distribuye como un solo JAR Fabric para Minecraft `1.20.4` y Java `17`. El cliente y el servidor usan el mismo artefacto: las reglas del mundo, persistencia, vidas, progresion, Trials y comandos se ejecutan en el servidor; las pantallas, modelos y renderizado viven en el source set cliente.
+
+El codigo se organiza por dominios para mantener juntas las responsabilidades relacionadas:
+
+| Paquete | Responsabilidad |
+|---|---|
+| `command` | Registro y acciones de comandos para jugadores, progresion y administracion |
+| `content` | Entidades, jefes e items registrados |
+| `data` | Persistencia de perfiles y estado del mundo |
+| `event.world` | Director de eventos mundiales |
+| `player` | Vidas, PvP, scoreboard y eventos del jugador |
+| `progression` | Habilidades, misiones, recompensas y mejoras |
+| `trial` | Trials de revive y grupales, sus arenas y efectos visuales |
+| `zombie` | Escalado, hordas e inteligencia de zombies |
+| `util` | Utilidades compartidas |
+
+La ayuda se consulta con `/mce`; el resto de comandos conserva sus nombres y argumentos. Las sugerencias de jugadores, estados PvP, eventos y rutas de configuracion se generan desde el estado actual del servidor.
+
 Servidor y cliente deben usar el mismo JAR. El handshake distingue entre cliente desactualizado, servidor desactualizado y version desconocida.
 
 ## Instalacion
@@ -72,7 +95,7 @@ Instala el mod y dependencias en el cliente. Cada mundo guarda su progreso por s
 2. Abre el Diario con `J`; resume misiones, Amenaza y progresion.
 3. Abre el Skill Tree con `K` e invierte los tres puntos iniciales.
 4. Completa misiones y hordas para conseguir Fragmentos de Horda.
-5. Sostiene equipo en la mano y usa `/mce upgrade` para mejorarlo.
+5. Usa `/mce upgrade` y selecciona el equipo que quieras mejorar.
 6. Consume Corazones de Vida con clic derecho para aumentar la vida maxima permanente.
 7. Usa `/mce trial` si necesitas recuperar una vida y el Trial voluntario esta disponible.
 
@@ -88,6 +111,16 @@ El ciclo principal es sobrevivir al paso de los dias, completar objetivos, mejor
 
 Los controles son configurables. El servidor valida desbloqueos, cooldowns, misiones, recompensas y activaciones.
 
+## Guia de bienvenida y HUD
+
+En su primera entrada despues de instalar esta revision, cada jugador recibe una guia escrita de nueve paginas. La entrega queda registrada y no se repite al reconectar. Si esta en un Trial o su inventario esta lleno, se aplaza hasta que termine la prueba o haya espacio. `/mce guide` entrega otra copia cuando se solicita.
+
+Pulsa **H** para mostrar u ocultar el panel. Puedes cambiar la tecla en **Controles → MCExtremo**.
+
+El panel de supervivencia se dibuja como HUD en el cliente y recibe vidas, PvP, temporizador, dia, Amenaza y evento desde el servidor una vez por segundo. `scoreboard.activado` y `scoreboard.titulo` siguen controlando su disponibilidad y titulo. En la configuracion local del cliente, `scoreboard.hudScale` ajusta la escala (0.6–1.5) y `scoreboard.hudOpacity` el fondo (0.65–1). Permanece visible al abrir el chat; se oculta con F1, F3 y otras pantallas. Se adapta al tamano de ventana y a la escala de GUI, con una distribucion compacta en areas pequenas.
+
+Las rutas estan en ingles: `/mce missions`, `/mce event start <type> [force]` para eventos mundiales y `/mce trial event start` para la prueba grupal. Los tipos se sugieren en ingles: `void_breach`, `refuge_siege`, `herald_hunt`, `shard_rain`, `blood_eclipse`, `horde_storm`, `corrupt_moon`, `infernal_invasion`, `end_convergence` y `hunting_hour`.
+
 ## Comandos
 
 Todos los comandos estan bajo `/mce`. El alias historico `/mcextremo` no se registra.
@@ -97,16 +130,17 @@ Todos los comandos estan bajo `/mce`. El alias historico `/mcextremo` no se regi
 | Comando | Uso |
 |---|---|
 | `/mce` | Mostrar ayuda resumida |
+| `/mce guide` | Recibir otra copia de la guia escrita |
 | `/mce lives [player]` | Consultar vidas propias o de un jugador conocido |
 | `/mce status` | Ver estado completo personal y del mundo |
 | `/mce hearts` | Consultar corazones permanentes |
-| `/mce days` | Ver dia, fase zombie, multiplicador y siguiente fase |
+| `/mce days` | Ver dia, nivel progresivo, XP registrado y siguiente fase |
 | `/mce journal` | Abrir Diario de Supervivencia |
-| `/mce misiones` | Mostrar misiones diarias y contrato semanal en chat |
-| `/mce misiones reroll` | Reemplazar una mision incompleta; una vez por dia |
+| `/mce missions` | Mostrar misiones diarias y contrato semanal en chat |
+| `/mce missions reroll` | Reemplazar una mision incompleta; una vez por dia |
 | `/mce skills` | Abrir Skill Tree 2.0 |
 | `/mce skills info` | Listar nodos, puntos y habilidades desbloqueadas |
-| `/mce upgrade` | Mejorar el objeto sostenido usando fragmentos |
+| `/mce upgrade` | Abrir el menú de mejoras y elegir equipo |
 | `/mce trial` | Iniciar Trial voluntario para recuperar una vida |
 
 ### Administradores
@@ -122,12 +156,12 @@ Requieren nivel de permiso 2.
 | `/mce hearts <player>` | Consultar corazones de otro jugador |
 | `/mce dead` | Listar jugadores eliminados |
 | `/mce trial start <player>` | Forzar un Trial individual |
-| `/mce event start` | Iniciar Event Trial grupal |
-| `/mce event stop` | Detener Event Trial grupal |
-| `/mce event status` | Consultar Event Trial grupal |
-| `/mce evento start <tipo>` | Forzar un evento mundial |
-| `/mce evento stop` | Detener el evento mundial actual |
-| `/mce evento status` | Ver Director, objetivo y Amenaza |
+| `/mce trial event start` | Iniciar Event Trial grupal |
+| `/mce trial event stop` | Detener Event Trial grupal |
+| `/mce trial event status` | Consultar Event Trial grupal |
+| `/mce event start <type> [force]` | Iniciar un evento; `force` omite horario y Amenaza |
+| `/mce event stop` | Detener el evento mundial actual |
+| `/mce event status` | Ver Director, objetivo y Amenaza |
 | `/mce skipdays <amount>` | Avanzar dias artificialmente |
 | `/mce skills reset <player>` | Reiniciar el arbol de un jugador |
 | `/mce pvp <on|off>` | Forzar estado PvP |
@@ -138,13 +172,39 @@ Requieren nivel de permiso 2.
 | `/mce zombieinfo` | Inspeccionar zombies cercanos |
 | `/mce revivearena set` | Guardar posicion base de Revive Trial |
 | `/mce revivearena test` | Probar la arena configurada |
+| `/mce config` | Abrir el menu visual de configuracion |
 | `/mce config list` | Listar rutas configurables |
 | `/mce config get <path>` | Leer un valor |
 | `/mce config set <path> <value>` | Cambiar un valor |
 | `/mce config reload` | Recargar config desde disco |
 | `/mce config reset` | Restaurar valores predeterminados |
 
+Ejemplos de balance para operadores:
+
+```text
+/mce config set dificultad.diaInicio 4
+/mce config set dificultad.diasPorNivel 16
+/mce config set dificultad.nivelesXpPorNivel 30
+/mce config set eventosMundo.diaMinimoAutomatico 7
+/mce config set eventosMundo.cooldownEntreEventosMinutos 90
+/mce config set eventosMundo.checkCadaMinutos 20
+/mce config set eventosMundo.probabilidadEvento 0.35
+```
+
 `/mce reducedays` fue retirado. `/mce days` y `/mce skipdays` permanecen disponibles.
+
+### Invocar eventos manualmente
+
+```text
+/mce event start blood_eclipse force
+/mce event start void_breach
+/mce event status
+/mce event stop
+```
+
+`start` requiere el tipo; Tab muestra los nombres disponibles. Los eclipses y lunas corruptas requieren noche, `infernal_invasion` requiere Amenaza 25 y `end_convergence` requiere 45. Agregar `force` permite al administrador omitir esos requisitos de horario y progresion. Respeta la activacion global, la activacion de cada tipo, la existencia de jugadores disponibles y el PvP requerido por `hunting_hour`.
+
+Si se rechaza una invocacion, el comando indica el motivo y una accion para resolverlo. No se acepta un numero despues del tipo: usa `force` o termina el comando ahi. Para la arena grupal usa `/mce trial event start`.
 
 ## Sistema de vidas
 
@@ -161,17 +221,13 @@ Las vidas representan intentos de supervivencia. Los Corazones de Vida aumentan 
 
 ## Zombies y hordas
 
-### Progresion por dias
+### Dificultad progresiva
 
-| Dias | Fase | Cambios principales |
-|---:|---|---|
-| 0-3 | Inicio | Comportamiento cercano a vanilla |
-| 4-10 | Caceria | Puertas y mini hordas |
-| 11-25 | Coordinacion | Ataques coordinados y mayor persecucion |
-| 26-45 | Asedio | Rotura de bloques blandos |
-| 46-70 | Constructores | Escaleras y pasos para alcanzar jugadores |
-| 71-99 | Pesadilla | Capacidades combinadas y mayor presion |
-| 100+ | Extremo | Escalado maximo de IA y hordas |
+La presion empieza en el dia 4 por defecto. Sube un nivel cada 16 dias y tambien por la experiencia: cada 30 niveles XP del mayor nivel alcanzado por un jugador no creativo agrega un nivel, hasta el limite configurado. Estos aportes se suman y el record de XP se conserva en los datos del mundo.
+
+Antes del inicio, los zombies mantienen sus atributos vanilla. Cada nivel aumenta gradualmente su vida, dano, velocidad, alcance y armadura; las fases tambien habilitan coordinacion y habilidades de IA. `/mce days` muestra el dia, la fase, los aportes por dias/XP y el siguiente umbral.
+
+El staff configura el inicio, ritmo, peso del XP, limite y aumentos con `dificultad.*` en `/mce config set`. `zombies.romperBloques.diaInicio`, `zombies.construirBloques.diaInicio` y `zombies.horda.diaInicio` siguen actuando como requisitos minimos para esas capacidades.
 
 ### IA
 
@@ -198,20 +254,17 @@ Una horda puede comenzar cuando un zombie detecta a un jugador elegible. No se i
 
 ### Fragmento de Horda
 
-Se obtiene de hordas, misiones, contratos, eventos y Trials. Si el inventario esta lleno, la recompensa cae junto al jugador.
+Se obtiene de hordas, misiones, contratos, eventos y Trials. Los enemigos de Trials tambien pueden dejar fragmentos fisicos: mobs normales tienen 15% de probabilidad de soltar 1; elites, 50% de soltar 1-2; el jefe, 100% de soltar 8. El staff puede cambiar probabilidades y cantidades en `trialDrops.*`. Si una recompensa directa no cabe en el inventario, cae junto al jugador.
 
-Sostiene el objeto en la mano principal y usa `/mce upgrade`.
+Abre `/mce upgrade`, elige una pieza y revisa las probabilidades de cada categoría antes de confirmar. Cada compra aplica un encantamiento compatible o sube su nivel en uno.
 
-| Objeto | Orden de mejoras |
-|---|---|
-| Armadura | Proteccion, luego Irrompibilidad |
-| Espada | Filo, luego Irrompibilidad |
-| Hacha | Filo, Eficiencia, Irrompibilidad |
-| Pico, pala y azada | Eficiencia, luego Irrompibilidad |
-| Arco | Poder, luego Irrompibilidad |
-| Ballesta | Carga Rapida, luego Irrompibilidad |
+| Categoría | Coste base | Requisitos |
+|---|---:|---|
+| Básica | 4 fragmentos | Disponible desde el inicio |
+| Avanzada | 12 fragmentos | Día 7 del mundo |
+| Máxima | 24 fragmentos | Día 14 y una victoria personal en un Trial |
 
-El costo predeterminado es 4 fragmentos por nivel. Artifice puede reducirlo y agregar niveles extra de Irrompibilidad.
+El staff puede ajustar los umbrales y costes en `mejoras.*`. Artífice conserva sus descuentos y su bonificación de Irrompibilidad básica.
 
 ### Corazon de Vida
 
@@ -299,8 +352,9 @@ El Trial individual usa una isla generada en el End con barrera exterior, estruc
 2. Su inventario y posicion original se guardan de forma persistente.
 3. Recibe un kit temporal y entra a la isla.
 4. Debe superar cinco oleadas; la ultima contiene al Guardian del Vacio.
-5. Al ganar recupera 2 vidas por defecto y vuelve con su inventario original.
-6. Si agota los intentos, se aplica eliminacion y baneo segun configuracion.
+5. Los enemigos, elites y jefes muestran el contorno blanco tipo flecha espectral para encontrarlos en la arena.
+6. Al ganar recupera 2 vidas por defecto y vuelve con su inventario original.
+7. Si agota los intentos, se aplica eliminacion y baneo segun configuracion.
 
 ### Trial voluntario
 
@@ -333,11 +387,12 @@ Completar un Trial mutado entrega fragmentos adicionales.
 
 ## Event Trial grupal
 
-No debe confundirse con un evento mundial. Se administra con `/mce event`.
+No debe confundirse con un evento mundial. Se administra con `/mce trial event`.
 
 - Reune jugadores elegibles en una arena del End de radio 80 por defecto.
 - Oculta temporalmente sus inventarios y entrega kit grupal.
 - Usa seis oleadas, mobs variados y limite de 120 actores activos.
+- Las oleadas, minions y jefes quedan marcados con el contorno blanco mientras dure el Trial.
 - Cada participante aporta tres tokens de reingreso por defecto.
 - Incluye cinematica de entrada, camara central y aterrizajes separados.
 - El jefe final tiene fases, minions, ataques de evoker, fuego, skulls, aura y Guardian del Velo.
@@ -367,6 +422,7 @@ El Director programa eventos temporales y mantiene una Amenaza global de 0 a 100
 - Revisa eventos cada 20 minutos por defecto.
 - Probabilidad por revision: 35%.
 - Cooldown predeterminado entre eventos: 90 minutos.
+- Los eventos automaticos esperan al dia 7 por defecto; el staff puede cambiarlo o permitirlos desde el dia 0.
 - Anuncia una cuenta regresiva de 5 minutos.
 - Escala objetivos para 1 a 6 jugadores y con la Amenaza.
 - Excluye jugadores que estan dentro de Trials.
@@ -388,20 +444,24 @@ Los regionales anuncian coordenadas y crean decoracion temporal solo sobre aire.
 
 | Evento | Condicion o efecto principal |
 |---|---|
-| Eclipse Sangriento | Solo de noche; supervivencia global reforzada |
+| Eclipse Sangriento | Solo de noche; luna roja detallada, cielo/nubes/iluminacion carmesi, oleadas reforzadas y mobs con mas daño |
 | Tormenta de Horda | Fuerza hordas simultaneas en participantes elegibles |
-| Luna Corrupta | Solo de noche; objetivo cooperativo de bajas |
+| Luna Corrupta | Solo de noche; objetivo cooperativo de bajas y desgaste de armadura/equipo en manos cada 45 segundos |
 | Invasion Infernal | Disponible desde Amenaza 25; blazes, magma cubes y wither skeletons |
 | Convergencia del End | Disponible desde Amenaza 45; shulkers, endermen y esqueletos |
 | Hora de Caza | PvP global; desactivado por defecto y requiere PvP activo |
 
 Si el servidor se detiene durante un evento, la sesion siguiente restaura el terreno temporal y entra en cooldown para no dejar un objetivo imposible.
 
+Las dos clases de Trial usan suelo continuo y un perimetro cerrado. Si un jugador o enemigo sale del campo de combate, vuelve con la misma salud y sin perder intentos ni conceder bajas. No se pueden romper ni colocar bloques durante la prueba; la caida y el vacio no permiten saltar oleadas.
+
 ## Configuracion
 
 Archivo principal: `config/mcextremo.json`.
 
-Puede editarse con el servidor detenido o mediante `/mce config`. Despues usa `/mce config reload` o `/mce reload`.
+`/mce config` abre el menu visual para operadores. Elige un apartado, edita un valor y pulsa Guardar; los interruptores se guardan al pulsarlos. El servidor valida y guarda cada cambio. El menu conserva los valores escritos al cambiar de pagina, adapta la navegacion al ancho de la ventana y muestra las rutas tecnicas en ayudas emergentes. En los mensajes, `\n` representa un salto de linea.
+
+Tambien puedes editar el archivo con el servidor detenido. Si lo editas mientras esta en marcha, usa `/mce config reload` o `/mce reload` para recargarlo.
 
 ### Secciones
 
@@ -412,7 +472,8 @@ Puede editarse con el servidor detenido o mediante `/mce config`. Despues usa `/
 | `mensajes` | Textos de vidas y eliminacion |
 | `pvpProgramado` | Intervalos PvP/no-PvP y anuncios |
 | `hardcore` | Dificultad, gamemode y gamerules iniciales |
-| `scoreboard` | Activacion, titulo y separadores |
+| `dificultad` | Inicio, ritmo, aporte de niveles XP y aumentos de cada fase |
+| `scoreboard` | Activacion y titulo del HUD; escala y opacidad en cliente |
 | `zombies.inteligencia` | Puertas, salto y coordinacion |
 | `zombies.agresividad` | Escalado general por dias |
 | `zombies.romperBloques` | Dia de inicio, radio, tiempo y bloques permitidos |
@@ -424,9 +485,10 @@ Puede editarse con el servidor detenido o mediante `/mce config`. Despues usa `/
 | `reviveTrial` | Mundo, arena, oleadas, intentos, kit y vidas |
 | `eventTrial` | Arena grupal, oleadas, tokens, intro y caps |
 | `trialMutators` | Dia minimo y recompensa adicional |
+| `trialDrops` | Probabilidad y cantidad de fragmentos que dejan mobs, elites y jefes de Trials |
 | `visuals` | Cinematicas, efectos y presupuesto de particulas |
 | `misionesDiarias` | Cantidad, reset, reroll y contrato semanal |
-| `eventosMundo` | Frecuencia, Amenaza, limites y eventos habilitados |
+| `eventosMundo` | Dia minimo automatico, frecuencia, Amenaza, limites y eventos habilitados |
 
 ### Valores de rendimiento importantes
 
@@ -437,6 +499,10 @@ Puede editarse con el servidor detenido o mediante `/mce config`. Despues usa `/
 - `eventTrial.maxMobsActivos=120`
 - `visuals.maxVisualParticlesPerTick=80`
 
+Los principales controles de dificultad son `dificultad.activada`, `diaInicio`, `diasPorNivel`, `nivelesXpPorNivel`, `aporteXpMaximo`, `nivelMaximo`, `vidaPorNivel`, `danoPorNivel`, `velocidadPorNivel`, `alcancePorNivel` y `armaduraPorNivel`.
+
+Para el director automatico: `eventosMundo.diaMinimoAutomatico`, `cooldownEntreEventosMinutos`, `checkCadaMinutos`, `probabilidadEvento` y `cuentaRegresivaMinutos`. Las probabilidades y cantidades de fragmentos de Trials se ajustan en `trialDrops.probabilidad*` y `trialDrops.fragmentos*`.
+
 No uses `/mce config reset` sin revisar los valores, porque reemplaza la configuracion personalizada por defaults.
 
 ## Persistencia
@@ -444,17 +510,19 @@ No uses `/mce config reset` sin revisar los valores, porque reemplaza la configu
 ### Servidor dedicado
 
 - Config: `config/mcextremo.json`
-- Jugadores, vidas, Trials, misiones y eventos: `config/mcextremo/data.json`
+- Jugadores, vidas, Trials, misiones, eventos y record de nivel XP: `config/mcextremo/data.json`
 - Skill Tree: `config/mcextremo/skills.json`
 
 ### SinglePlayer
 
-- Datos: `<save>/mcextremo/data.json`
+- Datos y record de nivel XP: `<save>/mcextremo/data.json`
 - Skill Tree: `<save>/mcextremo/skills.json`
 
 Cada mundo integrado tiene datos aislados. Al cambiar de mundo se guarda y cierra la sesion anterior antes de cargar la nueva ruta.
 
 ### Seguridad de datos
+
+Entrar a un Trial registra un retorno pendiente. Al reconectar se comprueba la posicion antes de reanudar la prueba o devolver al jugador al mundo. Se busca suelo firme junto al spawn; el progreso y el inventario guardado se conservan. Las cuentas antiguas dejadas sobre el vacio dentro de las coordenadas de arenas tambien se recuperan. El retorno se confirma despues de guardar una posicion segura en playerdata.
 
 - Los JSON se escriben primero en `.tmp` y se reemplazan atomicamente cuando el filesystem lo permite.
 - Una carga parcial o invalida bloquea el guardado para no sustituir datos validos por estado vacio.

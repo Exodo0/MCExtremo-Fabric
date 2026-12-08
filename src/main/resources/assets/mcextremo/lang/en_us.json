@@ -4,5 +4,8 @@
   "category.mcextremo": "MCExtremo",
   "key.mcextremo.open_skill_tree": "Open skill tree",
   "key.mcextremo.use_active_skill": "Use active skill",
-  "key.mcextremo.open_journal": "Open survival journal"
+  "key.mcextremo.open_journal": "Open survival journal",
+  "key.mcextremo.toggle_hud": "Show or hide MCExtremo HUD",
+  "entity.mcextremo.trial_weaver": "Veil Weaver",
+  "entity.mcextremo.trial_venom_weaver": "Venom Weaver"
 }

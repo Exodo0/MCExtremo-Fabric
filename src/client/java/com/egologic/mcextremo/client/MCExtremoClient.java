@@ -2,8 +2,9 @@ package com.egologic.mcextremo.client;
 
 import com.egologic.mcextremo.MCExtremo;
 import com.egologic.mcextremo.client.render.TrialBossRenderer;
+import com.egologic.mcextremo.client.render.TrialWeaverRenderer;
 import com.egologic.mcextremo.client.render.TrialGuardianSpiderRenderer;
-import com.egologic.mcextremo.entity.ModEntities;
+import com.egologic.mcextremo.content.entity.ModEntities;
 import com.egologic.mcextremo.network.VersionNetworking;
 import com.egologic.mcextremo.network.SkillTreeNetworking;
 import com.egologic.mcextremo.network.JournalNetworking;
@@ -27,22 +28,31 @@ public class MCExtremoClient implements ClientModInitializer {
     private KeyBinding openSkillTreeKey;
     private KeyBinding useActiveSkillKey;
     private KeyBinding openJournalKey;
+    private KeyBinding toggleHudKey;
 
     @Override
     public void onInitializeClient() {
+        com.egologic.mcextremo.client.ui.SurvivalStatusHud.register();
+        WorldEventVisualClient.register();
         SkillTreeClientNetworking.register();
         JournalClientNetworking.register();
+        ConfigMenuClientNetworking.register();
+        com.egologic.mcextremo.client.screen.UpgradeMenuScreen.register();
         openSkillTreeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.mcextremo.open_skill_tree", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.mcextremo"));
         useActiveSkillKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.mcextremo.use_active_skill", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.mcextremo"));
         openJournalKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.mcextremo.open_journal", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.mcextremo"));
+        toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+            "key.mcextremo.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.mcextremo"));
         TrialCinematicClientNetworking.register();
         TrialCinematicController.register();
         TrialVisualClientController.register();
         EntityRendererRegistry.register(ModEntities.TRIAL_BOSS, TrialBossRenderer::new);
         EntityRendererRegistry.register(ModEntities.TRIAL_GUARDIAN_SPIDER, TrialGuardianSpiderRenderer::new);
+        EntityRendererRegistry.register(ModEntities.TRIAL_WEAVER, context -> new TrialWeaverRenderer<>(context, .8f));
+        EntityRendererRegistry.register(ModEntities.TRIAL_VENOM_WEAVER, context -> new TrialWeaverRenderer<>(context, .4f));
         ClientPlayNetworking.registerGlobalReceiver(VersionNetworking.VERSION_MATCH,
             (client, handler, buf, responseSender) -> {
             });
@@ -58,6 +68,11 @@ public class MCExtremoClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             trySendVersionHandshake();
+            while (toggleHudKey.wasPressed()) {
+                if (client.player != null && client.currentScreen == null) {
+                    com.egologic.mcextremo.client.ui.SurvivalStatusHud.toggleVisibility();
+                }
+            }
             while (openSkillTreeKey.wasPressed()) {
                 if (ClientPlayNetworking.canSend(SkillTreeNetworking.OPEN_REQUEST)) {
                     ClientPlayNetworking.send(SkillTreeNetworking.OPEN_REQUEST, PacketByteBufs.empty());

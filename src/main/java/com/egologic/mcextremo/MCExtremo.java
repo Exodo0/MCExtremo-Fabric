@@ -2,25 +2,37 @@ package com.egologic.mcextremo;
 
 import com.egologic.mcextremo.command.ModCommands;
 import com.egologic.mcextremo.config.ModConfig;
-import com.egologic.mcextremo.entity.ModEntities;
-import com.egologic.mcextremo.item.ModItems;
-import com.egologic.mcextremo.listener.DeathListener;
-import com.egologic.mcextremo.listener.JoinListener;
-import com.egologic.mcextremo.listener.ClientRequirementListener;
-import com.egologic.mcextremo.listener.SkillTreeListener;
-import com.egologic.mcextremo.listener.ZombieGoalListener;
-import com.egologic.mcextremo.manager.*;
-import com.egologic.mcextremo.network.SkillTreeNetworking;
+import com.egologic.mcextremo.content.entity.ModEntities;
+import com.egologic.mcextremo.content.item.ModItems;
+import com.egologic.mcextremo.data.DataManager;
+import com.egologic.mcextremo.event.world.WorldEventManager;
 import com.egologic.mcextremo.network.JournalNetworking;
+import com.egologic.mcextremo.network.ConfigMenuNetworking;
+import com.egologic.mcextremo.network.SkillTreeNetworking;
 import com.egologic.mcextremo.network.VersionNetworking;
-import com.egologic.mcextremo.skilltree.SkillPassiveHandler;
-import com.egologic.mcextremo.skilltree.SkillTreeManager;
+import com.egologic.mcextremo.network.listener.ClientRequirementListener;
+import com.egologic.mcextremo.player.HardcoreManager;
+import com.egologic.mcextremo.player.LivesManager;
+import com.egologic.mcextremo.player.PvPScheduler;
+import com.egologic.mcextremo.player.ScoreboardManager;
+import com.egologic.mcextremo.player.listener.DeathListener;
+import com.egologic.mcextremo.player.listener.JoinListener;
+import com.egologic.mcextremo.progression.mission.DailyMissionManager;
+import com.egologic.mcextremo.progression.reward.RewardManager;
+import com.egologic.mcextremo.progression.skill.SkillPassiveHandler;
+import com.egologic.mcextremo.progression.skill.SkillTreeManager;
+import com.egologic.mcextremo.progression.skill.listener.SkillTreeListener;
+import com.egologic.mcextremo.progression.upgrade.ArmorUpgradeManager;
+import com.egologic.mcextremo.trial.event.EventTrialManager;
+import com.egologic.mcextremo.trial.revive.ReviveTrialManager;
 import com.egologic.mcextremo.util.UpdateChecker;
+import com.egologic.mcextremo.zombie.ZombieHordeManager;
+import com.egologic.mcextremo.zombie.ZombieManager;
+import com.egologic.mcextremo.zombie.listener.ZombieGoalListener;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -47,7 +59,9 @@ public class MCExtremo implements ModInitializer {
     private EventTrialManager eventTrialManager;
     private DailyMissionManager dailyMissionManager;
     private WorldEventManager worldEventManager;
+    private SkillPassiveHandler skillPassiveHandler;
     private UpdateChecker updateChecker;
+    private com.egologic.mcextremo.player.WelcomeGuideManager welcomeGuideManager;
     private MinecraftServer activeServer;
     private boolean serverSessionReady;
     private long serverSessionId;
@@ -75,10 +89,12 @@ public class MCExtremo implements ModInitializer {
         dailyMissionManager = new DailyMissionManager(this);
         worldEventManager = new WorldEventManager(this);
         updateChecker = new UpdateChecker();
+        welcomeGuideManager = new com.egologic.mcextremo.player.WelcomeGuideManager(this);
 
         if (ModConfig.get().skillTree.activado) {
             skillTreeManager = new SkillTreeManager(this);
         }
+        skillPassiveHandler = new SkillPassiveHandler(this);
 
         rewardManager.registerEvents();
 
@@ -95,6 +111,7 @@ public class MCExtremo implements ModInitializer {
             zombieHordeManager.tick(server.getOverworld());
             dailyMissionManager.tick(server);
             worldEventManager.tick(server);
+            welcomeGuideManager.tick(server);
             if (skillTreeManager != null) {
                 skillTreeManager.tick(server);
             }
@@ -103,18 +120,21 @@ public class MCExtremo implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(this::stopServerSession);
 
         registerPvpCancellation();
-        SkillPassiveHandler.register();
+        com.egologic.mcextremo.trial.TrialArenaSafety.register(this);
+        skillPassiveHandler.register();
         dailyMissionManager.registerEvents();
-        SkillTreeNetworking.registerServer();
-        JournalNetworking.registerServer();
+        SkillTreeNetworking.registerServer(this);
+        JournalNetworking.registerServer(this);
+        ConfigMenuNetworking.registerServer(this);
+        com.egologic.mcextremo.network.UpgradeMenuNetworking.registerServer(this);
         VersionNetworking.registerServer();
 
-        ClientRequirementListener.register();
-        DeathListener.register();
-        JoinListener.register();
-        ZombieGoalListener.register();
-        SkillTreeListener.register();
-        ModCommands.register();
+        ClientRequirementListener.register(this);
+        DeathListener.register(this);
+        JoinListener.register(this);
+        ZombieGoalListener.register(this);
+        SkillTreeListener.register(this);
+        ModCommands.register(this);
 
         LOGGER.info("MCExtremo initialized!");
     }
@@ -125,6 +145,7 @@ public class MCExtremo implements ModInitializer {
         long sessionId = ++serverSessionId;
 
         resetTransientState(server);
+        livesManager.clearLegacyIntegratedHostBan(server);
         boolean dataLoaded = dataManager.openSession(server);
         boolean skillsLoaded = skillTreeManager == null || skillTreeManager.openSession(server);
         if (!dataLoaded || !skillsLoaded) {
@@ -132,13 +153,14 @@ public class MCExtremo implements ModInitializer {
             return;
         }
 
+        dataManager.recordTrialVictories(SkillTreeManager.readLegacyTrialVictors(server));
         hardcoreManager.apply(server);
         if (ModConfig.get().pvpProgramado.activado) {
             pvpScheduler.start(server);
         }
         updateChecker.startSession();
         serverSessionReady = true;
-        ZombieGoalListener.initializeLoadedZombies(server);
+        ZombieGoalListener.initializeLoadedZombies(server, this);
 
         updateChecker.checkAsync(false).thenAccept(info -> {
             if (!isServerSessionReady(server, sessionId)) return;
@@ -170,7 +192,7 @@ public class MCExtremo implements ModInitializer {
         zombieManager.resetSession();
         hardcoreManager.resetSession();
         scoreboardManager.resetSession();
-        SkillPassiveHandler.resetSession();
+        skillPassiveHandler.resetSession();
         ClientRequirementListener.resetSession();
         ZombieGoalListener.resetSession();
 
@@ -193,7 +215,7 @@ public class MCExtremo implements ModInitializer {
         zombieManager.resetSession();
         hardcoreManager.resetSession();
         scoreboardManager.resetSession();
-        SkillPassiveHandler.resetSession();
+        skillPassiveHandler.resetSession();
         ClientRequirementListener.resetSession();
         ZombieGoalListener.resetSession();
     }
@@ -247,5 +269,7 @@ public class MCExtremo implements ModInitializer {
     public EventTrialManager getEventTrialManager() { return eventTrialManager; }
     public DailyMissionManager getDailyMissionManager() { return dailyMissionManager; }
     public WorldEventManager getWorldEventManager() { return worldEventManager; }
+    public SkillPassiveHandler getSkillPassiveHandler() { return skillPassiveHandler; }
+    public com.egologic.mcextremo.player.WelcomeGuideManager getWelcomeGuideManager() { return welcomeGuideManager; }
     public UpdateChecker getUpdateChecker() { return updateChecker; }
 }

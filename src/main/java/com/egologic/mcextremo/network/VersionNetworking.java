@@ -1,7 +1,7 @@
 package com.egologic.mcextremo.network;
 
 import com.egologic.mcextremo.MCExtremo;
-import com.egologic.mcextremo.listener.ClientRequirementListener;
+import com.egologic.mcextremo.network.listener.ClientRequirementListener;
 import com.egologic.mcextremo.util.UpdateChecker;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.network.ServerPlayerEntity;

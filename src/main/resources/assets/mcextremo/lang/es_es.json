@@ -4,5 +4,8 @@
   "category.mcextremo": "MCExtremo",
   "key.mcextremo.open_skill_tree": "Abrir arbol de habilidades",
   "key.mcextremo.use_active_skill": "Usar habilidad activa",
-  "key.mcextremo.open_journal": "Abrir diario de supervivencia"
+  "key.mcextremo.open_journal": "Abrir diario de supervivencia",
+  "key.mcextremo.toggle_hud": "Mostrar u ocultar el HUD de MCExtremo",
+  "entity.mcextremo.trial_weaver": "Tejedora del Velo",
+  "entity.mcextremo.trial_venom_weaver": "Tejedora venenosa"
 }

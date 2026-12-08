@@ -1,9 +1,11 @@
 package com.egologic.mcextremo.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.egologic.mcextremo.client.ui.ExtremoTheme;
+import net.minecraft.client.gui.screen.ConfirmScreen;
 import com.egologic.mcextremo.network.SkillTreeNetworking;
-import com.egologic.mcextremo.skilltree.Skill;
-import com.egologic.mcextremo.skilltree.SkillBranch;
+import com.egologic.mcextremo.progression.skill.Skill;
+import com.egologic.mcextremo.progression.skill.SkillBranch;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
@@ -22,6 +24,9 @@ public class SkillTreeScreen extends Screen {
     private static final int NODE_SIZE = 28;
     private static final int TREE_TOP_PADDING = 50;
     private static final int TREE_BOTTOM_PADDING = 42;
+    private static boolean viewportSaved;
+    private static int viewportWidth;
+    private static int viewportHeight;
     private static double savedPanX = 0.0;
     private static double savedPanY = -12.0;
     private static double savedZoom = 1.0;
@@ -54,6 +59,19 @@ public class SkillTreeScreen extends Screen {
         this.freeRespec = freeRespec;
         this.states = states;
         this.focusedSkill = Skill.fromId(savedFocusedSkillId);
+    }
+
+    @Override
+    protected void init() {
+        if (!viewportSaved || viewportWidth != width || viewportHeight != height) fitViewport();
+    }
+
+    private void fitViewport() {
+        panX = 0;
+        panY = 8;
+        zoom = clamp(Math.min((getTreeWidth() - 48) / 720.0,
+            (getTreeBottom() - getTreeTop() - TREE_TOP_PADDING - TREE_BOTTOM_PADDING - 24) / 660.0), .10, 1);
+        saveViewport();
     }
 
     @Override
@@ -93,7 +111,7 @@ public class SkillTreeScreen extends Screen {
                 SkillState state = states.get(hovered.getId());
                 if (hovered.isActive() && state != null && state.unlocked()) {
                     ClientPlayNetworking.send(SkillTreeNetworking.EQUIP_ACTIVE, buf);
-                } else if (!hovered.isRoot() && state != null && !state.unlocked()) {
+                } else if (!hovered.isRoot() && state != null && !state.unlocked() && state.canUnlock() && unspentPoints >= state.cost()) {
                     ClientPlayNetworking.send(SkillTreeNetworking.UNLOCK_SKILL, buf);
                 }
                 return true;
@@ -132,7 +150,7 @@ public class SkillTreeScreen extends Screen {
 
         double beforeX = screenToCanvasX(mouseX);
         double beforeY = screenToCanvasY(mouseY);
-        zoom = clamp(zoom + verticalAmount * 0.1, 0.65, 1.75);
+        zoom = clamp(zoom + verticalAmount * 0.1, 0.10, 1.75);
         panX = ((mouseX - getTreeCenterX()) / zoom) - beforeX;
         panY = ((mouseY - getTreeCenterY()) / zoom) - beforeY;
         clampPan();
@@ -143,21 +161,23 @@ public class SkillTreeScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_R) {
-            panX = 0.0;
-            panY = -12.0;
-            zoom = 1.0;
-            saveViewport();
+            fitViewport();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_X) {
-            ClientPlayNetworking.send(SkillTreeNetworking.RESPEC, PacketByteBufs.empty());
+            if (client != null) client.setScreen(new ConfirmScreen(confirmed -> {
+                client.setScreen(this);
+                if (confirmed) ClientPlayNetworking.send(SkillTreeNetworking.RESPEC, PacketByteBufs.empty());
+            }, Text.literal("Reconfigurar habilidades"), Text.literal(freeRespec
+                ? "Se devolveran tus puntos invertidos. Esta reconfiguracion es gratuita."
+                : "Se devolveran tus puntos invertidos y se aplicaran el costo en niveles y el cooldown del servidor.")));
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void renderBackground(DrawContext context) {
-        context.fill(0, 0, width, height, 0xCC10151A);
+        ExtremoTheme.backdrop(context, width, height);
     }
 
     private void prepareRenderState() {
@@ -168,9 +188,9 @@ public class SkillTreeScreen extends Screen {
 
     private void renderTreeFrame(DrawContext context) {
         drawFrame(context, getTreeLeft(), getTreeTop(), getTreeRight(), getTreeBottom(),
-            0xFF2A2117, 0xFFE2A94E, 0xFF34414A);
+            ExtremoTheme.BACKGROUND, ExtremoTheme.VIOLET, ExtremoTheme.SURFACE);
         context.fill(getTreeLeft() + 8, getTreeTop() + TREE_TOP_PADDING,
-            getTreeRight() - 8, getTreeBottom() - TREE_BOTTOM_PADDING, 0xFF202A32);
+            getTreeRight() - 8, getTreeBottom() - TREE_BOTTOM_PADDING, ExtremoTheme.BACKGROUND);
     }
 
     private void renderTreeCanvas(DrawContext context, int mouseX, int mouseY) {
@@ -197,10 +217,10 @@ public class SkillTreeScreen extends Screen {
 
     private void renderGrid(DrawContext context) {
         for (int x = -520; x <= 520; x += 40) {
-            context.fill(x, -390, x + 1, 350, 0x344F5C66);
+            context.fill(x, -390, x + 1, 350, 0x163C527C);
         }
         for (int y = -390; y <= 350; y += 40) {
-            context.fill(-520, y, 520, y + 1, 0x344F5C66);
+            context.fill(-520, y, 520, y + 1, 0x163C527C);
         }
     }
 
@@ -209,28 +229,18 @@ public class SkillTreeScreen extends Screen {
         int top = getTreeTop();
         int unlocked = getUnlockedCount();
 
-        context.drawText(textRenderer, Text.literal("\u00A76\u00A7lArbol de Habilidades"), left + 16, top + 12, 0xFFFFE0A3, false);
-        context.drawText(textRenderer, Text.literal("\u00A77Puntos: \u00A7e" + unspentPoints + " \u00A78| \u00A77Invertidos: \u00A7a" + spentPoints
-                + "/" + maxPoints + " \u00A78| \u00A77Nodos: \u00A7f" + unlocked + "/" + Skill.values().length),
-            left + 16, top + 25, 0xFFFFFFFF, false);
-
-        int barLeft = left + 16;
-        int barTop = top + 38;
-        int barRight = getTreeRight() - 16;
-        if (barRight - barLeft > 40) {
-            int innerWidth = barRight - barLeft - 2;
-            int progress = Math.max(0, Math.min(innerWidth, (int) (innerWidth * (spentPoints / (float) Math.max(1, maxPoints)))));
-            context.fill(barLeft, barTop, barRight, barTop + 9, 0xFF171D23);
-            if (progress > 0) {
-                context.fill(barLeft + 1, barTop + 1, barLeft + 1 + progress, barTop + 8, 0xFF65D472);
-            }
-            context.fill(barLeft, barTop, barRight, barTop + 1, 0xFFD69A3E);
-            context.fill(barLeft, barTop + 8, barRight, barTop + 9, 0xFFD69A3E);
-        }
-
-        String controls = "Arrastra: mover  |  Rueda: zoom  |  R: centrar  |  X: reconfigurar";
-        context.drawText(textRenderer, Text.literal("\u00A7f" + controls), left + 16, getTreeBottom() - 26, 0xFFECECEC, false);
-        context.drawText(textRenderer, Text.literal("\u00A77Zoom: \u00A7e" + (int) Math.round(zoom * 100) + "%"), getTreeRight() - 78, getTreeBottom() - 26, 0xFFECECEC, false);
+        ExtremoTheme.text(context, textRenderer, "MCE / ESPECIALIZACIONES", left + 16, top + 12, getTreeWidth() - 32, ExtremoTheme.TEXT);
+        String summary = "Puntos " + unspentPoints + "   /   Invertidos " + spentPoints + "/" + maxPoints
+            + "   /   Nodos " + unlocked + "/" + Skill.values().length;
+        ExtremoTheme.text(context, textRenderer, summary, left + 16, top + 25, getTreeWidth() - 32, ExtremoTheme.MUTED);
+        ExtremoTheme.progress(context, left + 16, top + 39, getTreeWidth() - 32,
+            spentPoints / (float) Math.max(1, maxPoints), ExtremoTheme.GREEN);
+        ExtremoTheme.text(context, textRenderer, "Arrastra: mover / Rueda: zoom / R: vista completa", left + 16,
+            getTreeBottom() - 29, getTreeWidth() - 32, ExtremoTheme.MUTED);
+        ExtremoTheme.text(context, textRenderer, "X: reconfigurar habilidades", left + 16,
+            getTreeBottom() - 15, getTreeWidth() - 100, ExtremoTheme.MUTED);
+        ExtremoTheme.text(context, textRenderer, Math.round(zoom * 100) + "%", getTreeRight() - 52,
+            getTreeBottom() - 15, 40, ExtremoTheme.CYAN);
     }
 
     private void renderBranchLabels(DrawContext context) {
@@ -281,8 +291,8 @@ public class SkillTreeScreen extends Screen {
             boolean hovered = skill == hoveredSkill;
             boolean focused = skill == focusedSkill;
 
-            int border = unlocked ? 0xFF65D472 : canUnlock && canAfford ? 0xFFFFCE54 : canUnlock ? 0xFFFF7070 : 0xFF9BA6AF;
-            int fill = hovered || focused ? 0xFF765A2D : unlocked ? 0xFF255F3D : 0xFF3E4B55;
+            int border = unlocked ? ExtremoTheme.GREEN : canUnlock && canAfford ? ExtremoTheme.GOLD : canUnlock ? ExtremoTheme.RED : ExtremoTheme.BORDER;
+            int fill = hovered || focused ? 0xFF3C335A : unlocked ? 0xFF1D3B3B : ExtremoTheme.SURFACE;
             context.fill(node.x() - 3, node.y() - 3, node.x() + NODE_SIZE + 3, node.y() + NODE_SIZE + 3, 0xFF15191E);
             if (focused) {
                 context.fill(node.x() - 5, node.y() - 5, node.x() + NODE_SIZE + 5, node.y() - 3, 0xFFFFE0A3);
@@ -305,17 +315,14 @@ public class SkillTreeScreen extends Screen {
     }
 
     private void renderSidePanels(DrawContext context, int mouseX, int mouseY) {
-        if (!hasSidePanels()) {
-            renderCompactGuide(context);
-            return;
-        }
+        if (!hasSidePanels()) return;
 
         int sideWidth = getSideWidth();
         int left = getTreeLeft() - sideWidth - 8;
         int right = left + sideWidth;
         int top = getTreeTop();
-        int bottom = Math.min(getTreeBottom(), top + 174);
-        drawFrame(context, left, top, right, bottom, 0xFF172027, 0xFF79A7B5, 0xFF26323A);
+        int bottom = getTreeBottom();
+        drawFrame(context, left, top, right, bottom, ExtremoTheme.BACKGROUND, ExtremoTheme.CYAN, ExtremoTheme.SURFACE);
         drawSmallTitle(context, "Guia rapida", left + 10, top + 10);
         drawWrapped(context, "Elige una especializacion y combina sus rutas exclusivas.", left + 10, top + 30, sideWidth - 18, 0xFFFFFFFF);
         drawWrapped(context, "Click: desbloquear. Click en activa desbloqueada: equipar.", left + 10, top + 67, sideWidth - 18, 0xFFFFFFFF);
@@ -324,7 +331,7 @@ public class SkillTreeScreen extends Screen {
 
         int detailLeft = getTreeRight() + 8;
         int detailRight = detailLeft + sideWidth;
-        drawFrame(context, detailLeft, top, detailRight, bottom, 0xFF201B15, 0xFFD69A3E, 0xFF2D2B24);
+        drawFrame(context, detailLeft, top, detailRight, bottom, ExtremoTheme.BACKGROUND, ExtremoTheme.VIOLET, ExtremoTheme.SURFACE);
         Skill detail = getHoveredSkill(mouseX, mouseY);
         if (detail == null) detail = focusedSkill;
         if (detail == null) {
@@ -336,14 +343,6 @@ public class SkillTreeScreen extends Screen {
         }
     }
 
-    private void renderCompactGuide(DrawContext context) {
-        int left = getTreeLeft() + 14;
-        int bottom = getTreeBottom() - 26;
-        int right = getTreeRight() - 14;
-        context.fill(left - 4, bottom - 4, right + 4, bottom + 20, 0xDD28313A);
-        drawWrapped(context, "Arrastra para moverte. Rueda = zoom. R = centrar.", left, bottom, right - left, 0xFFFFFFFF);
-    }
-
     private void renderLegend(DrawContext context, int x, int y) {
         legendDot(context, x, y, 0xFF65D472, "Desbloqueada");
         legendDot(context, x, y + 14, 0xFFFFCE54, "Disponible");
@@ -353,17 +352,15 @@ public class SkillTreeScreen extends Screen {
 
     private void renderSkillDetails(DrawContext context, Skill skill, int x, int y, int width) {
         SkillState state = states.get(skill.getId());
-        drawSmallTitle(context, stripFormatting(skill.getDisplayName()), x, y);
-        drawWrapped(context, stripFormatting(skill.getDescription()), x, y + 20, width, 0xFFFFFFFF);
-        int lineY = y + 56;
+        int lineY = drawFlow(context, stripFormatting(skill.getDisplayName()), x, y, width, ExtremoTheme.VIOLET) + 10;
+        lineY = drawFlow(context, stripFormatting(skill.getDescription()), x, lineY, width, ExtremoTheme.TEXT) + 12;
         if (skill.getPrerequisite() != null) {
-            boolean met = state != null && state.canUnlock();
+            boolean met = state != null && (state.unlocked() || state.canUnlock());
             String requirement = stripFormatting(skill.getPrerequisite().getDisplayName());
             if (skill.getAlternatePrerequisite() != null) {
                 requirement += " o " + stripFormatting(skill.getAlternatePrerequisite().getDisplayName());
             }
-            drawWrapped(context, "Requisito: " + requirement, x, lineY, width, met ? 0xFF9DFF9D : 0xFFFF9696);
-            lineY += 24;
+            lineY = drawFlow(context, "Requisito: " + requirement, x, lineY, width, met ? ExtremoTheme.GREEN : ExtremoTheme.RED) + 10;
         }
         int cost = state != null ? state.cost() : skill.getCost();
         drawWrapped(context, "Costo: " + cost + " punto(s)", x, lineY, width, unspentPoints >= cost ? 0xFF9DFF9D : 0xFFFF9696);
@@ -471,6 +468,9 @@ public class SkillTreeScreen extends Screen {
     }
 
     private void saveViewport() {
+        viewportSaved = true;
+        viewportWidth = width;
+        viewportHeight = height;
         savedPanX = panX;
         savedPanY = panY;
         savedZoom = zoom;
@@ -496,7 +496,7 @@ public class SkillTreeScreen extends Screen {
         if (hasSidePanels()) {
             return Math.min(600, width - getSideWidth() * 2 - 44);
         }
-        return Math.max(300, width - 24);
+        return Math.max(1, width - 16);
     }
 
     private int getTreeCenterX() {
@@ -525,9 +525,7 @@ public class SkillTreeScreen extends Screen {
     }
 
     private void drawFrame(DrawContext context, int left, int top, int right, int bottom, int outer, int border, int inner) {
-        context.fill(left, top, right, bottom, outer);
-        context.fill(left + 2, top + 2, right - 2, bottom - 2, border);
-        context.fill(left + 4, top + 4, right - 4, bottom - 4, inner);
+        ExtremoTheme.panel(context, left, top, right - left, bottom - top, border);
     }
 
     private void drawSmallTitle(DrawContext context, String title, int x, int y) {
@@ -537,6 +535,14 @@ public class SkillTreeScreen extends Screen {
     private void drawCenteredText(DrawContext context, String text, int centerX, int y, int color) {
         Text rendered = Text.literal(text);
         context.drawText(textRenderer, rendered, centerX - textRenderer.getWidth(rendered) / 2, y, color, false);
+    }
+
+    private int drawFlow(DrawContext context, String text, int x, int y, int maxWidth, int color) {
+        for (var line : textRenderer.wrapLines(Text.literal(text), maxWidth)) {
+            context.drawText(textRenderer, line, x, y, color, false);
+            y += 11;
+        }
+        return y;
     }
 
     private void drawWrapped(DrawContext context, String text, int x, int y, int maxWidth, int color) {

@@ -1,0 +1,17 @@
+allprojects {
+    afterEvaluate {
+        def compileConfigCheck = tasks.register('compileConfigCheck', JavaCompile) {
+            source = project.fileTree('tools/config-regression') { include '*.java' }
+            classpath = sourceSets.main.compileClasspath + sourceSets.main.output
+            destinationDirectory = project.file('build/config-regression/classes')
+            options.release = 17
+            dependsOn tasks.named('classes')
+        }
+        tasks.register('checkConfigTraversal', JavaExec) {
+            classpath = project.files('build/config-regression/classes') + sourceSets.main.runtimeClasspath
+            mainClass = 'ConfigTraversalCheck'
+            jvmArgs '-Xmx64m'
+            dependsOn compileConfigCheck
+        }
+    }
+}

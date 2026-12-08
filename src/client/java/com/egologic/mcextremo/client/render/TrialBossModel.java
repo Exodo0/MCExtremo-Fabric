@@ -1,7 +1,7 @@
 package com.egologic.mcextremo.client.render;
 
 import com.egologic.mcextremo.MCExtremo;
-import com.egologic.mcextremo.entity.boss.TrialBossEntity;
+import com.egologic.mcextremo.content.entity.boss.TrialBossEntity;
 import net.minecraft.util.Identifier;
 import software.bernie.geckolib.model.GeoModel;
 

@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.egologic.mcextremo.client.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "client-mcextremo-fabric-${minecraft_version}-v${version}-refmap.json",
+  "client": [
+    "WorldRendererMixin",
+    "BackgroundRendererMixin",
+    "ClientWorldAtmosphereMixin",
+    "LightmapTextureManagerMixin",
+    "TrialMobPoseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,8 +1,8 @@
 package com.egologic.mcextremo.network;
 
 import com.egologic.mcextremo.MCExtremo;
-import com.egologic.mcextremo.skilltree.Skill;
-import com.egologic.mcextremo.skilltree.SkillTreeManager;
+import com.egologic.mcextremo.progression.skill.Skill;
+import com.egologic.mcextremo.progression.skill.SkillTreeManager;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;
@@ -21,32 +21,32 @@ public final class SkillTreeNetworking {
     private SkillTreeNetworking() {
     }
 
-    public static void registerServer() {
+    public static void registerServer(MCExtremo mod) {
         ServerPlayNetworking.registerGlobalReceiver(OPEN_REQUEST, (server, player, handler, buf, responseSender) ->
             server.execute(() -> {
-                SkillTreeManager manager = manager();
+                SkillTreeManager manager = manager(mod);
                 if (manager != null) manager.openSkillTree(player);
             }));
         ServerPlayNetworking.registerGlobalReceiver(UNLOCK_SKILL, (server, player, handler, buf, responseSender) -> {
             String skillId = buf.readString(64);
-            server.execute(() -> unlockSkill(player, skillId));
+            server.execute(() -> unlockSkill(player, skillId, mod));
         });
         ServerPlayNetworking.registerGlobalReceiver(EQUIP_ACTIVE, (server, player, handler, buf, responseSender) -> {
             String skillId = buf.readString(64);
             server.execute(() -> {
-                SkillTreeManager manager = manager();
+                SkillTreeManager manager = manager(mod);
                 Skill skill = Skill.fromId(skillId);
                 if (manager != null && skill != null) manager.equipActiveSkill(player, skill);
             });
         });
         ServerPlayNetworking.registerGlobalReceiver(USE_ACTIVE, (server, player, handler, buf, responseSender) ->
             server.execute(() -> {
-                SkillTreeManager manager = manager();
+                SkillTreeManager manager = manager(mod);
                 if (manager != null) manager.useActiveSkill(player);
             }));
         ServerPlayNetworking.registerGlobalReceiver(RESPEC, (server, player, handler, buf, responseSender) ->
             server.execute(() -> {
-                SkillTreeManager manager = manager();
+                SkillTreeManager manager = manager(mod);
                 if (manager != null) manager.respec(player);
             }));
     }
@@ -76,8 +76,8 @@ public final class SkillTreeNetworking {
         return true;
     }
 
-    private static void unlockSkill(ServerPlayerEntity player, String skillId) {
-        SkillTreeManager manager = manager();
+    private static void unlockSkill(ServerPlayerEntity player, String skillId, MCExtremo mod) {
+        SkillTreeManager manager = manager(mod);
         if (manager == null) {
             player.sendMessage(Text.literal("\u00A7cEl sistema de habilidades no esta disponible."), false);
             return;
@@ -92,8 +92,7 @@ public final class SkillTreeNetworking {
         manager.tryUnlockSkill(player, skill);
     }
 
-    private static SkillTreeManager manager() {
-        MCExtremo mod = MCExtremo.getInstance();
+    private static SkillTreeManager manager(MCExtremo mod) {
         return mod == null ? null : mod.getSkillTreeManager();
     }
 }

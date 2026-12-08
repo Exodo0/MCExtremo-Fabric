@@ -2,8 +2,8 @@ package com.egologic.mcextremo.network;
 
 import com.egologic.mcextremo.MCExtremo;
 import com.egologic.mcextremo.config.ModConfig;
-import com.egologic.mcextremo.entity.boss.TrialBossAnimations;
-import com.egologic.mcextremo.visual.TrialVisualEvent;
+import com.egologic.mcextremo.content.entity.boss.TrialBossAnimations;
+import com.egologic.mcextremo.trial.visual.TrialVisualEvent;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;

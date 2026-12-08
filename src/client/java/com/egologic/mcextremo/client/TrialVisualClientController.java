@@ -1,7 +1,8 @@
 package com.egologic.mcextremo.client;
 
 import com.egologic.mcextremo.config.ModConfig;
-import com.egologic.mcextremo.visual.TrialVisualEvent;
+import com.egologic.mcextremo.trial.visual.TrialVisualEvent;
+import com.egologic.mcextremo.client.ui.ExtremoTheme;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
@@ -31,6 +32,7 @@ public final class TrialVisualClientController {
     }
 
     public static void start(TrialVisualEvent event, Vec3d pos, int durationTicks, String title, String subtitle) {
+        if (event == TrialVisualEvent.HORDE_START && !ModConfig.get().visuals.enableHordeVisualEffects) return;
         int ticks = Math.max(1, durationTicks);
         activeVisual = new ActiveVisual(event, pos, ticks, ticks, title == null ? "" : title, subtitle == null ? "" : subtitle);
         MinecraftClient client = MinecraftClient.getInstance();
@@ -89,20 +91,31 @@ public final class TrialVisualClientController {
     private static void renderHud(DrawContext context, float tickDelta) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (activeVisual == null || client.player == null || client.options.hudHidden) return;
+        if (!ModConfig.get().visuals.enableTrialScreenEffects) return;
         float alpha = getFadeAlpha(activeVisual, tickDelta);
+        if (alpha <= .02f || activeVisual.title().isBlank()) return;
+        ExtremoTheme.prepare();
         int width = client.getWindow().getScaledWidth();
         int height = client.getWindow().getScaledHeight();
-        int darkAlpha = MathHelper.clamp((int) (alpha * 120.0f), 0, 120);
-        context.fill(0, 0, width, height, darkAlpha << 24);
-        if (!activeVisual.title().isBlank()) {
-            int textAlpha = MathHelper.clamp((int) (alpha * 255.0f), 0, 255);
-            int titleColor = (textAlpha << 24) | 0xF4D06F;
-            int subtitleColor = (textAlpha << 24) | 0xD3B3FF;
-            context.drawCenteredTextWithShadow(client.textRenderer, Text.literal(activeVisual.title()), width / 2, height / 2 - 18, titleColor);
-            if (!activeVisual.subtitle().isBlank()) {
-                context.drawCenteredTextWithShadow(client.textRenderer, Text.literal(activeVisual.subtitle()), width / 2, height / 2, subtitleColor);
-            }
-        }
+        int panelWidth = Math.min(380, width - 24);
+        int left = (width - panelWidth) / 2;
+        int top = Math.max(6, Math.min(52, height / 6));
+        int opacity = MathHelper.clamp((int) (alpha * 230), 4, 230);
+        int accent = switch (activeVisual.event()) {
+            case TRIAL_FAILED -> ExtremoTheme.RED;
+            case TRIAL_COMPLETE -> ExtremoTheme.GREEN;
+            case HORDE_START -> ExtremoTheme.CYAN;
+            default -> ExtremoTheme.VIOLET;
+        };
+        context.fill(left, top, left + panelWidth, top + 44, (opacity << 24) | 0x101627);
+        context.fill(left, top, left + 2, top + 44, (opacity << 24) | (accent & 0xFFFFFF));
+        ExtremoTheme.text(context, client.textRenderer, activeVisual.title(), left + 12, top + 8, panelWidth - 24,
+            (opacity << 24) | (accent & 0xFFFFFF));
+        ExtremoTheme.text(context, client.textRenderer, activeVisual.subtitle(), left + 12, top + 23, panelWidth - 24,
+            (opacity << 24) | (ExtremoTheme.TEXT & 0xFFFFFF));
+        float remaining = (activeVisual.ticksRemaining() - tickDelta) / Math.max(1, activeVisual.totalTicks());
+        context.fill(left, top + 43, left + Math.round(panelWidth * MathHelper.clamp(remaining, 0, 1)), top + 44,
+            (opacity << 24) | (accent & 0xFFFFFF));
     }
 
     private static float getFadeAlpha(ActiveVisual visual, float tickDelta) {
